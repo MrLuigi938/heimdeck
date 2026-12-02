@@ -4,6 +4,8 @@
   import Icon from './Icon.svelte';
   import Widget from './Widget.svelte';
   import SearchWindow from './SearchWindow.svelte';
+  import ShortLinkDialog from './ShortLinkDialog.svelte';
+  import { shortener, loadShortTargets, linkIn } from './shortlink.svelte.js';
   import { tileHref, rewrite, isAppLink } from './network.svelte.js';
   import { t } from './i18n.svelte.js';
 
@@ -100,6 +102,26 @@
     onJump?.(id);
   }
 
+  // A pasted web address: offer to make a short link of it (Hopsling tile).
+  let pasted = $derived(linkIn(q));
+  let shortOffer = $derived(pasted && shortener.targets.length ? (shortener.targets.length === 1 ? shortener.targets[0].name : 'Hopsling') : '');
+  let shortUrl = $state('');
+  $effect(() => {
+    if (pasted && !shortener.loaded) loadShortTargets();
+  });
+  // A shortener tile added or removed on this dashboard: ask again.
+  let shortKey = $derived(tiles.filter((x) => x.integration === 'hopsling').map((x) => x.id).join(','));
+  $effect(() => {
+    shortKey;
+    if (shortener.loaded) loadShortTargets(true);
+  });
+  function shorten() {
+    const u = pasted;
+    remember();
+    reset();
+    shortUrl = u;
+  }
+
   let tileById = $derived(Object.fromEntries(tiles.map((t) => [t.id, t])));
   let groups = $derived(results.filter((g) => inPrefix(tileById[g.tileId])));
   let noHits = $derived(groups.filter((g) => !g.error && !g.items?.length).map((g) => g.name));
@@ -194,6 +216,7 @@
     } else if (e.key === 'Enter' && q.trim()) {
       if (tileHits.length) openUrl(tileHref(tileHits[0], local));
       else if (groupHits.length) jump(groupHits[0].id);
+      else if (shortOffer) shorten();
       else webSearch();
     }
   }
@@ -282,6 +305,9 @@
   {/if}
   {#if (open || shape === 'panel') && q.trim() && view === 'list'}
     <div class="panel card" class:inline={shape === 'panel'} tabindex="-1">
+      {#if shortOffer}
+        <button class="hit short" onclick={shorten}><span class="jump" aria-hidden="true">🔗</span> <span class="grow">{t('Kurzlink erstellen mit {name}', { name: shortOffer })}<small>{pasted}</small></span><kbd>Enter</kbd></button>
+      {/if}
       {#if tileHits.length}
         <div class="section">{t('Kacheln')}</div>
         {#each tileHits as hit}
@@ -329,6 +355,9 @@
   {#if open && q.trim() && view === 'columns'}
     <!-- One column per service with hits; services without hits are named below. -->
     <div class="panel columns card" tabindex="-1">
+      {#if shortOffer}
+        <button class="hit short" onclick={shorten}><span class="jump" aria-hidden="true">🔗</span> <span class="grow">{t('Kurzlink erstellen mit {name}', { name: shortOffer })}<small>{pasted}</small></span><kbd>Enter</kbd></button>
+      {/if}
       <div class="cols">
         {#if tileHits.length}
           <div class="col">
@@ -379,10 +408,19 @@
 
 {#if windowOpen}
   <SearchWindow bind:this={win} bind:q {ai} onAskAI={(question, hits) => { reset(); onAskAI?.(question, hits); }} {anchored} {input} {parsed} {tileHits} {groupHits} sections={onJump ? sections : []} {groups} {loading} {noHits} {tileById} {defs} {tiles} {local} {newTab} {recent} {hasSearchServices}
-    {onInput} {makeAction} {webSearch} {openUrl} onJump={jump} onForget={forget} onClose={() => reset()} />
+    {onInput} {makeAction} {webSearch} {openUrl} onJump={jump} onForget={forget} onClose={() => reset()}
+    {shortOffer} link={pasted} onShorten={shorten} />
+{/if}
+
+{#if shortUrl}
+  <ShortLinkDialog url={shortUrl} onClose={() => (shortUrl = '')} />
 {/if}
 
 <style>
+  .hit.short { width: 100%; text-align: left; border: 0; background: color-mix(in srgb, var(--accent) 12%, transparent); margin-bottom: 4px; }
+  .hit.short .grow { flex: 1; min-width: 0; display: grid; }
+  .hit.short small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hit.short kbd { font-size: 11px; opacity: .7; }
   .ask-ai { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; padding: 0; justify-content: center; border: 0; background: transparent; font-size: 16px; opacity: .8; }
   .ask-ai:hover { opacity: 1; background: color-mix(in srgb, var(--accent) 16%, transparent); }
   .ask-ai.shift { right: 40px; }

@@ -35,7 +35,12 @@ export async function api(method, path, body) {
   } catch {
     /* empty body */
   }
-  if (!res.ok) throw new Error(data?.error || t('Fehler {code}', { code: res.status }));
+  if (!res.ok) {
+    const err = new Error(data?.error || t('Fehler {code}', { code: res.status }));
+    // e.g. {field} of a setting a service refused
+    err.data = data;
+    throw err;
+  }
   return data;
 }
 

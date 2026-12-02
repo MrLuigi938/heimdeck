@@ -202,10 +202,14 @@
           <label class="field"><span>{t('Fortschritt ab')} <span class="opt">({t('optional')})</span></span><input type="date" bind:value={form.opt.start} />
             <span class="help">{t('Mit einem Startdatum zeigt ein Balken, wie viel der Wartezeit schon um ist.')}</span></label>
         {/if}
+      {:else if form.type === 'jumpbar'}
+        <p class="help">{t('Zeigt die Gruppen dieser Seite; ein Klick springt hin, die Gruppe, in der du gerade bist, ist markiert. Ist in den Einstellungen unter Allgemein „Sprungleiste“ angehakt, bleibt sie beim Scrollen oben stehen.')}</p>
       {:else if form.type === 'status'}
         <p class="help">{t('Zeigt, ob alle überwachten Dienste dieses Dashboards erreichbar sind – oder welche gestört sind. Ein Klick auf einen Dienst springt zu seiner Gruppe.')}</p>
       {/if}
 
+      <!-- The jump bar draws itself like the bar above the page; the looks of info blocks do not apply. -->
+      {#if form.type !== 'jumpbar'}
       <fieldset class="look">
         <legend>{t('Aussehen')}</legend>
         <div class="field"><span>{t('Hintergrund')}</span>
@@ -238,6 +242,7 @@
         <label class="check"><input type="checkbox" bind:checked={form.style.phone} /> {t('Auf dem Handy zeigen')}</label>
         <span class="help">{t('Auf dem Handy stehen die Blöcke untereinander über den Gruppen – z. B. eine große Überschrift dort lieber weglassen.')}</span>
       </fieldset>
+      {/if}
     </form>
   {/if}
 

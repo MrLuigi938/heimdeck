@@ -409,7 +409,7 @@ var allowedSettings = map[string]bool{
 // can be hidden there (the settings button never: it is the way back).
 var (
 	infoBlockID    = regexp.MustCompile(`^i[a-z0-9]{1,16}$`)
-	infoBlockTypes = map[string]bool{"clock": true, "weather": true, "status": true, "agenda": true, "text": true, "countdown": true, "chart": true}
+	infoBlockTypes = map[string]bool{"clock": true, "weather": true, "status": true, "agenda": true, "text": true, "countdown": true, "chart": true, "jumpbar": true}
 	hideableBlocks = map[string]bool{"title": true, "boards": true, "greet": true, "search": true, "tools": true}
 )
 

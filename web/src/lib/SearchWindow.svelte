@@ -15,6 +15,9 @@
     anchored = false, input = null,
     // ai: the AI the admin set up ({label, local}), or null.
     ai = null, onAskAI = null,
+    // shortOffer: the search holds a web address and a shortener tile can make
+    // a short link of it (its name); Enter without a choice then does that.
+    shortOffer = '', link: pastedLink = '', onShorten = null,
   } = $props();
 
   let field;
@@ -102,7 +105,7 @@
   const link = (e, u) => rewrite(u, e.tile, local);
 
   function activate(e) {
-    if (!e) return webSearch();
+    if (!e) return shortOffer ? onShorten?.() : webSearch();
     if (e.kind === 'tile') openUrl(tileHref(e.tile, local));
     else if (e.kind === 'group') onJump?.(e.grp.id);
     else if (e.item.url) openUrl(link(e, e.item.url));
@@ -209,6 +212,12 @@
 
       <div class="body">
         <div class="list" bind:this={listEl}>
+          {#if shortOffer}
+            <button class="entry short" class:sel={!current} onclick={() => onShorten?.()}>
+              <span class="jump" aria-hidden="true">🔗</span>
+              <span class="txt"><b>{t('Kurzlink erstellen mit {name}', { name: shortOffer })}</b><small>{pastedLink}</small></span>
+            </button>
+          {/if}
           {#each visible as e, i (e.key)}
             {#if i === 0 || visible[i - 1].section !== e.section}
               <div class="sec">
@@ -230,13 +239,13 @@
               {/if}
             </button>
           {/each}
-          {#if !visible.length && !loading}
+          {#if !visible.length && !loading && !shortOffer}
             <p class="empty">{t('Keine Treffer.')}</p>
           {/if}
           {#if !loading && noHits.length}
             <p class="none">{t('Keine Treffer in')}: {noHits.join(', ')}</p>
           {/if}
-          <button class="entry web" class:sel={!current} onclick={webSearch}>🌐 {t('Im Web suchen: „{q}“', { q: parsed.term || q.trim() })}</button>
+          <button class="entry web" class:sel={!current && !shortOffer} onclick={webSearch}>🌐 {t('Im Web suchen: „{q}“', { q: parsed.term || q.trim() })}</button>
         </div>
 
         <div class="preview" class:open={sheet}>
@@ -271,7 +280,11 @@
             {/if}
           {:else}
             <div class="hint">
-              <p>🌐 {t('Enter sucht im Web nach „{q}“.', { q: parsed.term || q.trim() })}</p>
+              {#if shortOffer}
+                <p>🔗 {t('Enter macht daraus einen Kurzlink – mit allen Einstellungen von {name}.', { name: shortOffer })}</p>
+              {:else}
+                <p>🌐 {t('Enter sucht im Web nach „{q}“.', { q: parsed.term || q.trim() })}</p>
+              {/if}
               <p class="muted small">{t('Mit ↑ ↓ oder der Maus einen Treffer auswählen – dann öffnet Enter ihn.')}</p>
             </div>
           {/if}
@@ -343,6 +356,7 @@
   .body { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); min-height: 0; flex: 1; }
   .list { overflow-y: auto; padding: 6px 8px 10px; border-right: 1px solid var(--border); display: grid; align-content: start; gap: 1px; overscroll-behavior: contain; }
   .sec { display: flex; gap: 6px; align-items: center; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 10px 8px 4px; }
+  .entry.short { background: color-mix(in srgb, var(--accent) 10%, transparent); margin-bottom: 4px; }
   .entry { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; background: none; padding: 7px 8px; border-radius: var(--r-sm); min-width: 0; }
   .entry.sel { background: color-mix(in srgb, var(--accent) 14%, transparent); }
   .txt { display: grid; min-width: 0; flex: 1; }

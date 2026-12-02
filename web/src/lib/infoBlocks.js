@@ -17,6 +17,8 @@ export const BLOCK_TYPES = {
     opt: { label: '', date: '', yearly: false, start: '' } },
   chart: { icon: '📈', name: 'Diagramm', text: 'Ein Diagramm einer Kachel – z. B. Angriffe von Hivornet, CPU von Proxmox, Tempo vom Speedtest oder eigene Werte einer Datenquelle', size: { w: 6, h: 5 }, min: { w: 2, h: 2 }, source: 'chart',
     opt: { chart: '' } },
+  jumpbar: { icon: '🧭', name: 'Sprungleiste', text: 'Die Gruppen der Seite zum Hinspringen – bleibt beim Scrollen oben, wenn die Sprungleiste in den Einstellungen an ist', size: { w: 12, h: 1 }, min: { w: 2, h: 1 },
+    opt: {} },
 };
 
 // Kachel-Arten, die Diagramme liefern (Quelle für den Diagramm-Block).

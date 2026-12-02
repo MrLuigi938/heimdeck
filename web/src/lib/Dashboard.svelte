@@ -27,6 +27,7 @@
   import PageGrid, { readingOrder } from './PageGrid.svelte';
   import { freeSpot } from './FreeGrid.svelte';
   import InfoBlock from './InfoBlock.svelte';
+  import JumpBarBlock from './JumpBarBlock.svelte';
   import BlockEditor from './BlockEditor.svelte';
   import { BLOCK_TYPES, HIDEABLE, CHART_SOURCES, blockOf, newBlockId, textRows } from './infoBlocks.js';
   import { confirmDialog } from './dialog.svelte.js';
@@ -199,6 +200,11 @@
   let scrolledDown = $state(false);
   let jumpSheet = $state(false);
   let jumpBarEl = $state();
+  // The jump bar as a block of the free page (block type "jumpbar"); the
+  // setting jumpBar makes it stay at the top while scrolling.
+  let blockBarEl = $state();
+  let blockBarHeight = $state(0);
+  let jumpSticky = $derived(settings.jumpBar === 'true');
   // The group being read: the last one whose title is above a line just below the bar.
   let barStuck = $state(false);
   let jumpLock = 0;
@@ -206,10 +212,11 @@
     scrolledDown = scrollY > 300;
     // Stuck to the top: the bar gets a background so the tiles below do not shine through.
     barStuck = !!jumpBarEl && scrollY > 0 && jumpBarEl.getBoundingClientRect().top <= 1;
+    const bar = jumpBarEl || blockBarEl;
     // Right after a jump the chosen group stays marked, even if the page cannot scroll that far.
     if (Date.now() < jumpLock) return;
     // Groups jumped to land 16px below the bar (scroll-margin-top), safely above this edge.
-    const edge = Math.max(jumpBarEl?.getBoundingClientRect().bottom || 0, 0) + 48;
+    const edge = Math.max(bar?.getBoundingClientRect().bottom || 0, 0) + 48;
     let current = 0;
     for (const g of jumpTargets) {
       const el = document.getElementById(`group-${g.id}`);
@@ -656,6 +663,7 @@
   const groupShown = (g) => g.locked || g.visibility !== 'hidden' || showHidden || editMode;
   // Parts of the page hidden in the free layout, and its info blocks (clock, weather …).
   let hiddenParts = $derived(new Set(activeLayout?.hidden || []));
+  let hasJumpBlock = $derived(freePage && infoBlocks.some((x) => x.block.type === 'jumpbar'));
   let infoBlocks = $derived(
     Object.entries(activeLayout?.blocks || {}).map(([id, raw]) => ({ id, block: blockOf(raw) })).filter((x) => x.block),
   );
@@ -925,7 +933,7 @@
 <svelte:window onclick={(e) => boardMenu && !e.target.closest('.boards') && (boardMenu = false)} onkeydown={onShortcut} onscroll={onPageScroll} onresize={onPageScroll} />
 
 {#if data}
-  <div class="page width-{pageWidth}" class:display bind:this={pageEl} onclickcapture={keepOnDisplay} style:--jump-h={showJumpBar ? `${jumpBarHeight}px` : null}>
+  <div class="page width-{pageWidth}" class:display bind:this={pageEl} onclickcapture={keepOnDisplay} class:jb-sticky={hasJumpBlock && jumpSticky} style:--jump-h={showJumpBar ? `${jumpBarHeight}px` : hasJumpBlock && jumpSticky ? `${blockBarHeight}px` : null}>
     {#snippet boardSwitch()}
             <div class="boards">
               <button class="board-btn" onclick={() => (boardMenu = !boardMenu)} aria-expanded={boardMenu} title={t('Dashboard wechseln')}>
@@ -1151,6 +1159,8 @@
             <button class="update-bubble" onclick={() => { updateBubble = false; openSettings('info'); }}>⬆ {t('Update verfügbar')}</button>
           {/if}
         </div>
+      {:else if b.kind === 'info' && b.info.type === 'jumpbar'}
+        <JumpBarBlock targets={jumpTargets} active={activeGroup} onJump={jumpToGroup} sticky={jumpSticky} {arranging} bind:nav={blockBarEl} bind:height={blockBarHeight} />
       {:else if b.kind === 'info'}
         <InfoBlock block={b.info} {it} source={tileById[b.info.tile] || null} {status} boardTiles={allTiles} groups={boardGroups} {greeting} onJump={jumpToGroup}
           onSetup={arranging ? () => (blockEdit = { id: b.id }) : null} />
@@ -1241,9 +1251,9 @@
     {#if freePage}
       <PageGrid bind:this={pageGrid} blocks={pageBlocks} positions={pagePositions} {arranging} onChange={changePositions} block={pageBlock} tools={blockTools} />
     {:else}
-      {#if freeOn && device === 'phone' && !display && infoBlocks.some((x) => x.block.style.phone !== false) && allTiles.length}
+      {#if freeOn && device === 'phone' && !display && infoBlocks.some((x) => x.block.style.phone !== false && x.block.type !== 'jumpbar') && allTiles.length}
         <div class="phone-blocks">
-          {#each infoBlocks.filter((x) => x.block.style.phone !== false).sort((a, b) => readingOrder(activeLayout?.desktop)(a.id, b.id)) as x (x.id)}
+          {#each infoBlocks.filter((x) => x.block.style.phone !== false && x.block.type !== 'jumpbar').sort((a, b) => readingOrder(activeLayout?.desktop)(a.id, b.id)) as x (x.id)}
             {@const cell = phoneCell(x.id)}
             <div class="phone-block" style:height="{cell.h * 41 - 12}px">
               <InfoBlock block={x.block} it={cell} source={tileById[x.block.tile] || null} {status} boardTiles={allTiles} groups={boardGroups} {greeting} onJump={jumpToGroup} />
@@ -1455,6 +1465,7 @@
   .group, .locked { scroll-margin-top: 16px; }
   /* With the jump bar the groups land just below it, however many rows it has. */
   .page:has(.jumpbar) :is(.group, .locked) { scroll-margin-top: calc(var(--jump-h, 50px) + 16px); }
+  .page.jb-sticky :is(.group, .locked) { scroll-margin-top: calc(var(--jump-h, 50px) + 16px); }
   /* Jump bar: sticks to the top while scrolling, the group you are in is marked.
      Many groups wrap into more rows instead of being cut off. */
   .jumpbar { position: sticky; top: 0; z-index: 25; margin: -14px -8px -10px; padding: 8px; min-width: 0; }
