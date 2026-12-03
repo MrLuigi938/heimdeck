@@ -59,6 +59,7 @@ Add a tile, choose the service and enter its address and API key (or user and pa
 | Embed a web page (address) | the page itself inside the tile – height, zoom, reload and view only adjustable; says so when a page forbids being embedded | | |
 | Speedtest Tracker | download, upload, ping, history; chart of download and upload | | start test |
 | Anubis (metrics port, e.g. `http://anubis:9090`) | challenges, solved, failed, top rules | | |
+| Hopsling URL shortener (API key with `links:read`, `links:write`, `stats:read`, `themes:read`) | clicks, active links, bot visits and clicks of the last 7/30/90 days (bots Hopsling counted – what Anubis blocks before it never reaches Hopsling), chart of clicks and bots per day, most clicked links | | short links from the search ([Search](usage.md#search)) |
 | **System** | | | |
 | Docker (mounted socket) | running/stopped containers, optional updates | ✓ containers | optional start, stop, restart |
 | Proxmox VE (API token) | CPU, RAM, storage, uptime, active guests, list of guests or nodes sorted by name, VMID, status, load or node; chart of the CPU of the last hour per node | ✓ VMs and containers | start, shut down, reboot |

@@ -59,6 +59,7 @@ Kachel hinzufügen, Dienst wählen und Adresse sowie API-Key (oder Benutzer und 
 | Webseite einbetten (Adresse) | die Seite selbst in der Kachel – Höhe, Zoom, Neuladen und „nur ansehen“ einstellbar; sagt es, wenn eine Seite das Einbetten verbietet | | |
 | Speedtest Tracker | Download, Upload, Ping, Verlauf; Diagramm von Download und Upload | | Test starten |
 | Anubis (Metrik-Port, z. B. `http://anubis:9090`) | Challenges, gelöst, fehlgeschlagen, häufigste Regeln | | |
+| Hopsling-URL-Shortener (API-Key mit `links:read`, `links:write`, `stats:read`, `themes:read`) | Klicks, aktive Links, Bot-Zugriffe und Klicks der letzten 7/30/90 Tage (Bots, die Hopsling gezählt hat – was Anubis davor abweist, kommt bei Hopsling nicht an), Diagramm der Klicks und Bots je Tag, meistgeklickte Links | | Kurzlinks aus der Suche ([Suche](benutzung.md#suche)) |
 | **System** | | | |
 | Docker (eingebundener Socket) | laufende/gestoppte Container, optional Updates | ✓ Container | optional starten, stoppen, neu starten |
 | Proxmox VE (API-Token) | CPU, RAM, Speicher, Laufzeit, Gäste aktiv, Liste der Gäste bzw. Nodes sortiert nach Name, VMID, Status, Auslastung oder Node; Diagramm der CPU der letzten Stunde je Knoten | ✓ VMs und Container | starten, herunterfahren, neu starten |
