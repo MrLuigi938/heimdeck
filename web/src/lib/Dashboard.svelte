@@ -21,6 +21,8 @@
   import { ACTIONS, keymap, blocked, isBoardKey, keyLabel } from './shortcuts.js';
   import { applyTheme, activeSeason } from './themes.js';
   import { backgroundImages, pickBackground, backgroundTone } from './backgrounds.js';
+  import { liveOf } from './live.js';
+  import Ambient from './Ambient.svelte';
   import AiChat from './AiChat.svelte';
   import SeasonFx from './SeasonFx.svelte';
   import DisplayMode from './DisplayMode.svelte';
@@ -322,7 +324,7 @@
   $effect(() => {
     const media = matchMedia('(prefers-color-scheme: light)');
     const apply = () => {
-      applyTheme(settings, board?.theme);
+      applyTheme(settings, board?.theme, board?.background || settings.background);
       themeMode = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
     };
     apply();
@@ -339,17 +341,75 @@
     (data?.groups || []).filter((g) => !(data.boards || []).find((b) => b.id === g.boardId)?.shared)
       .flatMap((g) => g.tiles).filter((tl) => tl.integration === 'immich' || tl.integration === 'photoprism'),
   );
+  // Start animation "Lichtwelle": when the page loads and when another
+  // dashboard is opened, the visible parts come in as a wave from the top left
+  // (ambient.css) – tiles one by one, and on a free page also its blocks
+  // (clock, weather, search …). Each gets its place in the wave from where it
+  // sits; the classes go again afterwards, so hover and arranging work as before.
+  let wavedFor = null;
+  $effect(() => {
+    const key = board?.id ?? 0;
+    if (wavedFor === key || !pageEl || !data || settings.startAnim === 'off' || arranging || editMode) return;
+    wavedFor = key;
+    // After the dashboard is drawn (a switch renders it in the next frame).
+    requestAnimationFrame(() => startWave(pageEl));
+  });
+  function startWave(page) {
+    if (!page) return;
+    // The smallest parts: a group block on a free page waves its tiles, not itself.
+    const all = [...page.querySelectorAll('.brand, .group-head, .card, .on-bg, .pcell > *')];
+    const els = all.filter((el) => !all.some((o) => o !== el && el.contains(o)));
+    const h = innerHeight;
+    let last = 0;
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      if (r.top > h || r.bottom < 0 || !r.width) continue;
+      const wave = Math.min(14, Math.round(r.top / 110 + r.left / 240));
+      last = Math.max(last, wave);
+      el.style.setProperty('--wave', wave);
+      el.classList.add('wave-in');
+    }
+    page.classList.add('start-wave');
+    clearTimeout(waveTimer);
+    waveTimer = setTimeout(() => {
+      page.classList.remove('start-wave');
+      for (const el of page.querySelectorAll('.wave-in')) {
+        el.classList.remove('wave-in');
+        el.style.removeProperty('--wave');
+      }
+    }, last * 70 + 1200);
+  }
+  let waveTimer;
+
+  // The background in layers: a picture (or the theme's colour), the light
+  // over it (Ambient.svelte) with its pattern; the picture can be darker or
+  // soft (setting backgroundFx).
+  let live = $derived(liveOf(board?.background || settings.background || ''));
+  let onPicture = $state(false);
+  $effect(() => {
+    const fx = settings.backgroundFx || '';
+    if (fx) document.body.dataset.bgFx = fx;
+    else delete document.body.dataset.bgFx;
+  });
   function showBackground(url) {
+    onPicture = !!url;
     if (url) {
       document.body.style.setProperty('--bg-image', `url("${url.replace(/"/g, '%22').replace(/[\\\r\n]/g, '')}")`);
       document.body.classList.add('has-bg');
-      // Dark or light picture: text without a card on it follows the picture.
+      // Dark or light picture: text without a card on it follows the picture
+      // (a darkened one is dark).
       backgroundTone(url).then((tone) => {
+        if (settings.backgroundFx) tone = 'dark';
         if (document.body.style.getPropertyValue('--bg-image').includes(url.replace(/"/g, '%22'))) {
           if (tone) document.body.dataset.bgTone = tone;
           else delete document.body.dataset.bgTone;
         }
       });
+    } else if (live) {
+      // No picture: the light lies on the theme's colour; text follows the theme.
+      document.body.style.removeProperty('--bg-image');
+      document.body.classList.add('has-bg');
+      document.body.dataset.bgTone = themeMode;
     } else {
       delete document.body.dataset.bgTone;
       document.body.style.removeProperty('--bg-image');
@@ -1308,6 +1368,7 @@
   {#if editing}
     <TileEditor tile={editing} groups={groupOptions} integrations={data.integrations} onClose={() => { editing = null; discoverAfterSave = false; }} onSaved={saved} />
   {/if}
+  {#if live}<Ambient {live} mode={themeMode} overlay={onPicture} />{/if}
   {#if season}
     {#key season}<SeasonFx {season} />{/key}
   {/if}

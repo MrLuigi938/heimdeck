@@ -662,6 +662,11 @@
   -webkit-backdrop-filter: none;
 }
 
+:root[data-tiles='tinted'] .card {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+}
+
 :root[data-font='system'] { --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
 :root[data-font='mono'] { --font: ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Consolas, 'Liberation Mono', monospace; }
 

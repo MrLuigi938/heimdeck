@@ -64,6 +64,10 @@ body.has-bg::before {
   z-index: -1;
   background: var(--bg-image) center / cover no-repeat;
 }
+/* The picture darker, or darker and soft (setting backgroundFx), so the
+   light over it and the tiles stand out more. */
+body.has-bg[data-bg-fx='dim']::before { filter: brightness(.55); }
+body.has-bg[data-bg-fx='soft']::before { filter: brightness(.6) blur(10px); inset: -30px; }
 
 /* Text that sits directly on a background image gets its own surface, so it
    stays readable in light and dark mode whatever the image looks like. */

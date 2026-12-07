@@ -6,7 +6,10 @@
   import { t, i18n, setLang } from './i18n.svelte.js';
   import { confirmDialog, promptDialog } from './dialog.svelte.js';
   import BackgroundPicker from './BackgroundPicker.svelte';
-  import { parseBackgrounds, ROTATE_CHOICES } from './backgrounds.js';
+  import { parseBackgrounds, ROTATE_CHOICES, splitBackground, joinBackground, backgroundImages } from './backgrounds.js';
+  import LiveBackground from './LiveBackground.svelte';
+  import Ambient from './Ambient.svelte';
+  import { LIVE_DEFAULT, LIVE_STYLES, LIVE_PALETTES, LIVE_PATTERNS, liveAccent } from './live.js';
 
   // "Every 5 minutes" and so on, for the background rotation.
   const rotateLabel = (sec) =>
@@ -215,8 +218,89 @@
       toast(err.message, 'bad');
     }
   }
-  // A theme brings its own accent colour; picking one drops a colour chosen before.
-  const pickTheme = (id) => saveSetting({ theme: id, accent: '' });
+  // ---- Aussehen: a start page and four pages ----
+  const LOOK_PAGES = [
+    { id: 'theme', name: 'Theme' },
+    { id: 'bg', name: 'Hintergrund' },
+    { id: 'tiles', name: 'Kacheln und Seite' },
+    { id: 'motion', name: 'Bewegung' },
+  ];
+  let lookPage = $state('');
+  let themeMode = $derived((s.theme, document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'));
+  // The background in layers: pictures (or the theme's colour) and the light
+  // over them. Switching one off keeps what it had, so switching on brings it back.
+  let bg = $derived(splitBackground(s.background));
+  let keptPictures = '', keptLight = null;
+  function setBackground(v) {
+    s.background = v;
+    saveSetting({ background: v });
+  }
+  function setPictures(v) {
+    if (bg.pictures && !v) keptPictures = bg.pictures;
+    setBackground(joinBackground(bg.live, v));
+  }
+  function setLight(l) {
+    if (bg.live && !l) keptLight = bg.live;
+    setBackground(joinBackground(l, bg.pictures));
+  }
+  let lightSpeed = $state(50);
+  $effect.pre(() => {
+    lightSpeed = bg.live?.speed ?? 50;
+  });
+  const speedLabel = (v) => (v === 0 ? t('steht still') : v < 30 ? t('langsam') : v < 70 ? t('mittel') : t('schnell'));
+  // The first picture, for the preview.
+  let previewPicture = $state('');
+  $effect(() => {
+    const pictures = bg.pictures;
+    backgroundImages(pictures).then((list) => (previewPicture = list[0] || ''));
+  });
+  const nameOf = (list, id) => t(list.find((x) => x.id === id)?.name || '');
+  // One line per card: what is set now.
+  function lookSummary(id) {
+    if (id === 'theme') {
+      const accent = s.accent === 'live' ? t('Akzent vom Licht') : s.accent ? t('eigene Akzentfarbe') : '';
+      return [nameOf(THEMES, s.theme || 'auto'), s.seasonal === 'true' ? t('Festtage automatisch') : '', accent].filter(Boolean).join(' · ');
+    }
+    if (id === 'bg') {
+      const pics = parseBackgrounds(bg.pictures);
+      const ground = !pics.length ? t('Farbe vom Theme')
+        : pics.length > 1 ? t('{n} Bilder im Wechsel', { n: pics.length })
+        : pics[0].kind === 'builtin' ? pics[0].name : pics[0].kind === 'album' ? t('Album „{name}“', { name: pics[0].name }) : t('eigenes Bild');
+      const fx = pics.length && s.backgroundFx ? (s.backgroundFx === 'dim' ? t('abgedunkelt') : t('weich und dunkel')) : '';
+      const light = bg.live ? `${t('Licht')}: ${nameOf(LIVE_STYLES, bg.live.style)}, ${nameOf(LIVE_PALETTES, bg.live.palette)}` + (bg.live.pattern !== 'none' ? ` · ${nameOf(LIVE_PATTERNS, bg.live.pattern)}` : '') : t('kein Licht');
+      return [ground, fx, light].filter(Boolean).join(' · ');
+    }
+    if (id === 'tiles') {
+      const style = { '': t('Glas'), tinted: t('Getönt'), solid: t('Massiv') }[s.tileStyle || ''];
+      const size = { auto: t('Größe automatisch'), uniform: t('alle gleich groß'), icons: t('kompakt'), 'icons-hover': t('kompakt') }[s.tileLayout] || '';
+      const corners = { square: t('eckig'), round: t('sehr rund') }[s.corners] || '';
+      return [style, size, corners, s.density === 'compact' ? t('kompakte Abstände') : ''].filter(Boolean).join(' · ');
+    }
+    return [s.startAnim === 'off' ? t('Keine Start-Animation') : t('Lichtwelle beim Öffnen'),
+      bg.live ? `${t('Licht')} ${speedLabel(bg.live.speed)}` : '', s.seasonalFx === 'false' ? t('Festtags-Effekte aus') : ''].filter(Boolean).join(' · ');
+  }
+  function lookThumb(id) {
+    if (id === 'theme') {
+      const [b, surface, accent] = (THEMES.find((x) => x.id === (s.theme || 'auto')) || THEMES[0]).preview;
+      return `background: linear-gradient(135deg, ${b} 55%, ${surface} 55% 80%, ${accent} 80%)`;
+    }
+    if (id === 'bg') {
+      if (previewPicture) return `background: center / cover url("${previewPicture.replace(/"/g, '%22')}")`;
+      if (bg.live) {
+        const p = LIVE_PALETTES.find((x) => x.id === bg.live.palette) || LIVE_PALETTES[0];
+        return `background: radial-gradient(circle at 30% 30%, ${p.c[0]}, transparent 60%), radial-gradient(circle at 75% 70%, ${p.c[1]}, transparent 60%), var(--bg)`;
+      }
+      return 'background: var(--bg)';
+    }
+    if (id === 'tiles') return 'background: linear-gradient(var(--surface), var(--surface)) 8px 8px / 16px 16px no-repeat, linear-gradient(var(--surface), var(--surface)) 28px 8px / 16px 16px no-repeat, linear-gradient(var(--surface), var(--surface)) 8px 28px / 36px 16px no-repeat, var(--bg)';
+    return 'background: linear-gradient(110deg, var(--surface-2) 30%, var(--accent) 50%, var(--surface-2) 70%)';
+  }
+  // A hint when the dashboard open now has its own theme or background.
+  let ownLook = $derived.by(() => {
+    const b = boards.find((x) => x.id === boardId);
+    return b && (b.theme || b.background) ? t('Das gerade offene Dashboard hat ein eigenes Theme oder einen eigenen Hintergrund (unter „Dashboards“) – dort hat das Vorrang.') : '';
+  });  // A theme brings its own accent colour; picking one drops a colour chosen before.
+  const pickTheme = (id) => saveSetting({ theme: id, accent: s.accent === 'live' ? 'live' : '' });
   // Seasons switched off one by one (setting "seasonalOff", comma separated).
   let seasonOff = $derived((s.seasonalOff || '').split(',').filter(Boolean));
   function toggleSeason(id, on) {
@@ -479,131 +563,240 @@
       </section>
 
       <section hidden={current !== 'look'} bind:this={sectionEls.look}>
-        <h3>{t('Aussehen')}</h3>
-        <div class="field">
-          <span>{t('Theme')}</span>
-          {#each [['classic', 'Klassisch'], ['fun', 'Verspielt'], ['festive', 'Festtage']] as [group, label]}
-            <div class="theme-group">{t(label)}</div>
-            {#if group === 'festive'}
-              <!-- Festive themes can be picked like any other – and switch themselves on for their days. -->
-              <div class="festive-opts">
-                <label class="check"><input type="checkbox" checked={s.seasonal === 'true'} onchange={setFlag('seasonal')} /> {t('Festtage automatisch zur passenden Zeit')}</label>
-                {#if s.seasonal === 'true'}
+        <!-- Aussehen: a start page with the look as it is now and four cards,
+             each leading to its own page (Theme, Hintergrund, Kacheln und Seite,
+             Bewegung). All pages stay in the page (hidden), so the search finds them. -->
+        <div class="look-head">
+          {#if lookPage}
+            <button class="ghost look-back" onclick={() => (lookPage = '')}>‹ {t('Aussehen')}</button>
+            <h3>{t(LOOK_PAGES.find((p) => p.id === lookPage)?.name || '')}</h3>
+          {:else}
+            <h3>{t('Aussehen')}</h3>
+          {/if}
+        </div>
+
+        <div hidden={!!lookPage} class="look-home">
+          <div class="look-preview">{@render preview()}</div>
+          {#if ownLook}<p class="help">{ownLook}</p>{/if}
+          <div class="look-cards">
+            {#each LOOK_PAGES as p (p.id)}
+              <button class="look-card" onclick={() => (lookPage = p.id)}>
+                <span class="look-thumb" style={lookThumb(p.id)}></span>
+                <span class="look-text"><strong>{t(p.name)}</strong><span class="muted">{lookSummary(p.id)}</span></span>
+                <span class="look-go" aria-hidden="true">›</span>
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        <div hidden={lookPage !== 'theme'} class="look-page">
+          <div class="field">
+            <span>{t('Theme')}</span>
+            {#each [['classic', 'Klassisch'], ['fun', 'Verspielt'], ['festive', 'Festtage']] as [group, label]}
+              <div class="theme-group">{t(label)}</div>
+              {#if group === 'festive'}
+                <!-- Festive themes can be picked like any other – and switch themselves on for their days. -->
+                <div class="festive-opts">
+                  <label class="check"><input type="checkbox" checked={s.seasonal === 'true'} onchange={setFlag('seasonal')} /> {t('Festtage automatisch zur passenden Zeit')}</label>
+                  {#if s.seasonal === 'true'}
+                    <div class="opt-row">
+                      <span class="muted">{t('Zur Zeit verwenden als')}</span>
+                      <div class="seg2" role="radiogroup" aria-label={t('Zur Zeit verwenden als')}>
+                        <button class:on={(s.seasonalMode || 'deco') === 'deco'} role="radio" aria-checked={(s.seasonalMode || 'deco') === 'deco'} onclick={() => saveSetting({ seasonalMode: 'deco' })}>{t('Deko auf meinem Theme')}</button>
+                        <button class:on={s.seasonalMode === 'theme'} role="radio" aria-checked={s.seasonalMode === 'theme'} onclick={() => saveSetting({ seasonalMode: 'theme' })}>{t('ganzes Theme')}</button>
+                      </div>
+                    </div>
+                  {/if}
                   <div class="opt-row">
-                    <span class="muted">{t('Zur Zeit verwenden als')}</span>
-                    <div class="seg2" role="radiogroup" aria-label={t('Zur Zeit verwenden als')}>
-                      <button class:on={(s.seasonalMode || 'deco') === 'deco'} role="radio" aria-checked={(s.seasonalMode || 'deco') === 'deco'} onclick={() => saveSetting({ seasonalMode: 'deco' })}>{t('Deko auf meinem Theme')}</button>
-                      <button class:on={s.seasonalMode === 'theme'} role="radio" aria-checked={s.seasonalMode === 'theme'} onclick={() => saveSetting({ seasonalMode: 'theme' })}>{t('ganzes Theme')}</button>
+                    <span class="muted">{t('Effekte')}</span>
+                    <div class="seg2" role="radiogroup" aria-label={t('Effekte')}>
+                      <button class:on={s.seasonalFx !== 'false'} role="radio" aria-checked={s.seasonalFx !== 'false'} onclick={() => saveSetting({ seasonalFx: 'true' })}>{t('an (hinter den Kacheln)')}</button>
+                      <button class:on={s.seasonalFx === 'false'} role="radio" aria-checked={s.seasonalFx === 'false'} onclick={() => saveSetting({ seasonalFx: 'false' })}>{t('aus')}</button>
                     </div>
                   </div>
-                {/if}
-                <div class="opt-row">
-                  <span class="muted">{t('Effekte')}</span>
-                  <div class="seg2" role="radiogroup" aria-label={t('Effekte')}>
-                    <button class:on={s.seasonalFx !== 'false'} role="radio" aria-checked={s.seasonalFx !== 'false'} onclick={() => saveSetting({ seasonalFx: 'true' })}>{t('an (hinter den Kacheln)')}</button>
-                    <button class:on={s.seasonalFx === 'false'} role="radio" aria-checked={s.seasonalFx === 'false'} onclick={() => saveSetting({ seasonalFx: 'false' })}>{t('aus')}</button>
+                </div>
+              {/if}
+              <div class="themes">
+                {#each THEMES.filter((th) => th.group === group) as th (th.id)}
+                  {@const [bg, surface, accent, text] = th.preview}
+                  {@const se = SEASONS.find((x) => x.id === th.id)}
+                  <div class="theme-cell">
+                    <button class="theme" class:active={(s.theme || 'auto') === th.id} onclick={() => pickTheme(th.id)} aria-pressed={(s.theme || 'auto') === th.id}>
+                      <span class="swatch-preview" style="background:{th.id === 'auto' ? `linear-gradient(135deg, ${bg} 50%, ${surface} 50%)` : bg}">
+                        <span class="mini" style="background:{surface};color:{text}"><span class="mini-line" style="background:{text}"></span><span class="mini-dot" style="background:{accent}"></span></span>
+                      </span>
+                      <span class="theme-name">{t(th.name)}</span>
+                      {#if se}<span class="theme-when">{t(se.when)}</span>{/if}
+                    </button>
+                    {#if se}
+                      <label class="auto" class:off={s.seasonal !== 'true'} title={s.seasonal !== 'true' ? t('Erst „Festtage automatisch“ einschalten') : ''}>
+                        <input type="checkbox" disabled={s.seasonal !== 'true'} checked={!seasonOff.includes(se.id)} onchange={(e) => toggleSeason(se.id, e.target.checked)} />
+                        {t('automatisch')}
+                      </label>
+                    {/if}
                   </div>
+                {/each}
+              </div>
+            {/each}
+            <p class="help">{t('Klick auf eine Karte: dieses Theme jetzt verwenden – Festtage auch außerhalb ihrer Zeit. „automatisch“: zur passenden Zeit von selbst ein- und danach wieder ausschalten. Bewegte Effekte entfallen, wenn im System „Bewegung reduzieren“ eingeschaltet ist.')}</p>
+          </div>
+          <div class="field">
+            <span>{t('Akzentfarbe')}</span>
+            <div class="row wrap">
+              <button class="swatch theme-accent" class:active={!s.accent} onclick={() => saveSetting({ accent: '' })} title={t('Farbe des Themes')} aria-label={t('Farbe des Themes')}>✦</button>
+              {#if bg.live}
+                <button class="swatch from-light" class:active={s.accent === 'live'} style="background:{liveAccent(bg.live)}" onclick={() => saveSetting({ accent: 'live' })} title={t('Farbe vom Licht')} aria-label={t('Farbe vom Licht')}>☀</button>
+              {/if}
+              {#each accents as c}
+                <button class="swatch" class:active={s.accent === c} style="background:{c}" onclick={() => saveSetting({ accent: c })} aria-label={c}></button>
+              {/each}
+              <input type="color" value={/^#/.test(s.accent || '') ? s.accent : '#5b8cff'} onchange={(e) => saveSetting({ accent: e.target.value })} aria-label={t('Eigene Farbe')} />
+            </div>
+            <span class="help">{t('✦ die Farbe des Themes, ☀ die erste Farbe des Lichts im Hintergrund.')}</span>
+          </div>
+        </div>
+
+        <div hidden={lookPage !== 'bg'} class="look-page">
+          <div class="look-preview small">{@render preview()}</div>
+          <div class="field">
+            <span>{t('Grund')}</span>
+            <div class="seg2" role="radiogroup" aria-label={t('Grund')}>
+              <button class:on={!bg.pictures} role="radio" aria-checked={!bg.pictures} onclick={() => setPictures('')}>{t('Farbe vom Theme')}</button>
+              <button class:on={!!bg.pictures} role="radio" aria-checked={!!bg.pictures} onclick={() => setPictures(keptPictures || 'builtin:bifroest')}>{t('Bilder')}</button>
+            </div>
+            {#if bg.pictures}
+              <BackgroundPicker value={bg.pictures} {photoTiles} onChange={(v) => setPictures(v)} />
+              {#if parseBackgrounds(bg.pictures).length > 1 || parseBackgrounds(bg.pictures).some((e) => e.kind === 'album')}
+                <label class="inline">
+                  {t('Bild wechseln')}
+                  <select value={s.backgroundEvery || '0'} onchange={(e) => { s.backgroundEvery = e.currentTarget.value; saveSetting({ backgroundEvery: s.backgroundEvery }); }}>
+                    {#each ROTATE_CHOICES as sec}<option value={String(sec)}>{rotateLabel(sec)}</option>{/each}
+                  </select>
+                </label>
+              {/if}
+              <div class="opt-row">
+                <span class="muted">{t('Bild zeigen')}</span>
+                <div class="seg2" role="radiogroup" aria-label={t('Bild zeigen')}>
+                  {#each [['', 'wie es ist'], ['dim', 'abgedunkelt'], ['soft', 'weich und dunkel']] as [id, label]}
+                    <button class:on={(s.backgroundFx || '') === id} role="radio" aria-checked={(s.backgroundFx || '') === id} onclick={() => saveSetting({ backgroundFx: id })}>{t(label)}</button>
+                  {/each}
                 </div>
               </div>
             {/if}
-            <div class="themes">
-              {#each THEMES.filter((th) => th.group === group) as th (th.id)}
-                {@const [bg, surface, accent, text] = th.preview}
-                {@const se = SEASONS.find((x) => x.id === th.id)}
-                <div class="theme-cell">
-                  <button class="theme" class:active={(s.theme || 'auto') === th.id} onclick={() => pickTheme(th.id)} aria-pressed={(s.theme || 'auto') === th.id}>
-                    <span class="swatch-preview" style="background:{th.id === 'auto' ? `linear-gradient(135deg, ${bg} 50%, ${surface} 50%)` : bg}">
-                      <span class="mini" style="background:{surface};color:{text}"><span class="mini-line" style="background:{text}"></span><span class="mini-dot" style="background:{accent}"></span></span>
-                    </span>
-                    <span class="theme-name">{t(th.name)}</span>
-                    {#if se}<span class="theme-when">{t(se.when)}</span>{/if}
-                  </button>
-                  {#if se}
-                    <label class="auto" class:off={s.seasonal !== 'true'} title={s.seasonal !== 'true' ? t('Erst „Festtage automatisch“ einschalten') : ''}>
-                      <input type="checkbox" disabled={s.seasonal !== 'true'} checked={!seasonOff.includes(se.id)} onchange={(e) => toggleSeason(se.id, e.target.checked)} />
-                      {t('automatisch')}
-                    </label>
-                  {/if}
-                </div>
-              {/each}
+          </div>
+          <div class="field">
+            <span>{t('Licht darüber')}</span>
+            <div class="seg2" role="radiogroup" aria-label={t('Licht darüber')}>
+              <button class:on={!bg.live} role="radio" aria-checked={!bg.live} onclick={() => setLight(null)}>{t('aus')}</button>
+              <button class:on={!!bg.live} role="radio" aria-checked={!!bg.live} onclick={() => setLight(keptLight || LIVE_DEFAULT)}>{t('an')}</button>
             </div>
-          {/each}
-          <p class="help">{t('Klick auf eine Karte: dieses Theme jetzt verwenden – Festtage auch außerhalb ihrer Zeit. „automatisch“: zur passenden Zeit von selbst ein- und danach wieder ausschalten. Bewegte Effekte entfallen, wenn im System „Bewegung reduzieren“ eingeschaltet ist.')}</p>
-        </div>
-        <div class="grid4">
-          <label class="field">
-            <span>{t('Ecken')}</span>
-            <select value={s.corners || ''} onchange={(e) => saveSetting({ corners: e.target.value })}>
-              <option value="">{t('Wie das Theme')}</option>
-              <option value="square">{t('Eckig')}</option>
-              <option value="round">{t('Sehr rund')}</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>{t('Kacheln')}</span>
-            <select value={s.tileStyle || ''} onchange={(e) => saveSetting({ tileStyle: e.target.value })}>
-              <option value="">{t('Glas (durchscheinend)')}</option>
-              <option value="solid">{t('Massiv')}</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>{t('Schrift')}</span>
-            <select value={s.font || ''} onchange={(e) => saveSetting({ font: e.target.value })}>
-              <option value="">{t('Wie das Theme')}</option>
-              <option value="system">{t('System')}</option>
-              <option value="mono">{t('Monospace')}</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>{t('Abstände')}</span>
-            <select value={s.density || ''} onchange={(e) => saveSetting({ density: e.target.value })}>
-              <option value="">{t('Normal')}</option>
-              <option value="compact">{t('Kompakt')}</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>{t('Seitenbreite')}</span>
-            <select value={s.pageWidth || ''} onchange={(e) => saveSetting({ pageWidth: e.target.value })}>
-              <option value="">{t('Normal (1400 px)')}</option>
-              <option value="wide">{t('Breit (1920 px)')}</option>
-              <option value="full">{t('Volle Breite')}</option>
-            </select>
-          </label>
-        </div>
-        <p class="help">{t('Die Seitenbreite gilt für alle Dashboards – unter „Dashboards“ kann jedes seine eigene bekommen.')}</p>
-        <div class="field">
-          <span>{t('Akzentfarbe')}</span>
-          <div class="row wrap">
-            <button class="swatch theme-accent" class:active={!s.accent} onclick={() => saveSetting({ accent: '' })} title={t('Farbe des Themes')} aria-label={t('Farbe des Themes')}>✦</button>
-            {#each accents as c}
-              <button class="swatch" class:active={s.accent === c} style="background:{c}" onclick={() => saveSetting({ accent: c })} aria-label={c}></button>
-            {/each}
-            <input type="color" value={s.accent || '#5b8cff'} onchange={(e) => saveSetting({ accent: e.target.value })} aria-label={t('Eigene Farbe')} />
+            {#if bg.live}
+              <LiveBackground live={bg.live} mode={themeMode} showSpeed={false} onChange={setLight} />
+              <span class="help">{bg.pictures ? t('Das Licht leuchtet über dem Bild, ohne es zu verdecken.') : t('Bewegtes Licht auf der Farbe des Themes.')} {t('Wie schnell es sich bewegt: unter „Bewegung“.')}</span>
+            {:else}
+              <span class="help">{t('Bewegtes Licht in Farben deiner Wahl – über einem Bild oder auf der Farbe des Themes, mit einem feinen Muster, wenn du magst.')}</span>
+            {/if}
           </div>
         </div>
-        <div class="field">
-          <span>{t('Hintergrundbild (optional)')}</span>
-          <BackgroundPicker value={s.background} {photoTiles} onChange={(v) => { s.background = v; saveSetting({ background: v }); }} />
-          {#if parseBackgrounds(s.background).length > 1 || parseBackgrounds(s.background).some((e) => e.kind === 'album')}
-            <label class="inline">
-              {t('Bild wechseln')}
-              <select value={s.backgroundEvery || '0'} onchange={(e) => { s.backgroundEvery = e.currentTarget.value; saveSetting({ backgroundEvery: s.backgroundEvery }); }}>
-                {#each ROTATE_CHOICES as sec}<option value={String(sec)}>{rotateLabel(sec)}</option>{/each}
+
+        <div hidden={lookPage !== 'tiles'} class="look-page">
+          <div class="field">
+            <span>{t('Kacheln')}</span>
+            <div class="seg2" role="radiogroup" aria-label={t('Kacheln')}>
+              {#each [['', 'Glas (durchscheinend)'], ['tinted', 'Getönt (Akzentfarbe)'], ['solid', 'Massiv']] as [id, label]}
+                <button class:on={(s.tileStyle || '') === id} role="radio" aria-checked={(s.tileStyle || '') === id} onclick={() => saveSetting({ tileStyle: id })}>{t(label)}</button>
+              {/each}
+            </div>
+          </div>
+          <label class="field">
+            <span>{t('Kachelgröße')}</span>
+            <select bind:value={s.tileLayout} onchange={() => saveSetting({ tileLayout: s.tileLayout })}>
+              <option value="auto">{t('Automatisch – Kacheln mit Live-Daten breiter')}</option>
+              <option value="uniform">{t('Einheitlich – alle Kacheln gleich groß')}</option>
+              <option value="icons">{t('Kompakt – Icon mit Namen darunter')}</option>
+              <option value="icons-hover">{t('Kompakt – nur Icon, Name beim Darüberfahren')}</option>
+            </select>
+            <span class="help">{t('Gilt für alle Gruppen – außer denen, bei denen du unter „Gruppe bearbeiten“ eine eigene Kachelgröße gewählt hast.')} {t('Kompakte Kacheln zeigen keine Live-Daten, nur Icon und Status.')}</span>
+          </label>
+          <div class="grid4">
+            <label class="field">
+              <span>{t('Ecken')}</span>
+              <select value={s.corners || ''} onchange={(e) => saveSetting({ corners: e.target.value })}>
+                <option value="">{t('Wie das Theme')}</option>
+                <option value="square">{t('Eckig')}</option>
+                <option value="round">{t('Sehr rund')}</option>
               </select>
             </label>
-          {/if}
+            <label class="field">
+              <span>{t('Abstände')}</span>
+              <select value={s.density || ''} onchange={(e) => saveSetting({ density: e.target.value })}>
+                <option value="">{t('Normal')}</option>
+                <option value="compact">{t('Kompakt')}</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>{t('Schrift')}</span>
+              <select value={s.font || ''} onchange={(e) => saveSetting({ font: e.target.value })}>
+                <option value="">{t('Wie das Theme')}</option>
+                <option value="system">{t('System')}</option>
+                <option value="mono">{t('Monospace')}</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>{t('Seitenbreite')}</span>
+              <select value={s.pageWidth || ''} onchange={(e) => saveSetting({ pageWidth: e.target.value })}>
+                <option value="">{t('Normal (1400 px)')}</option>
+                <option value="wide">{t('Breit (1920 px)')}</option>
+                <option value="full">{t('Volle Breite')}</option>
+              </select>
+            </label>
+          </div>
+          <p class="help">{t('Die Seitenbreite gilt für alle Dashboards – unter „Dashboards“ kann jedes seine eigene bekommen.')} {t('Gruppen und Blöcke frei auf der Seite verteilen: „Anordnen & bearbeiten“ oben rechts im Dashboard.')}</p>
         </div>
-        <label class="field">
-          <span>{t('Kachelgröße')}</span>
-          <select bind:value={s.tileLayout} onchange={() => saveSetting({ tileLayout: s.tileLayout })}>
-            <option value="auto">{t('Automatisch – Kacheln mit Live-Daten breiter')}</option>
-            <option value="uniform">{t('Einheitlich – alle Kacheln gleich groß')}</option>
-            <option value="icons">{t('Kompakt – Icon mit Namen darunter')}</option>
-            <option value="icons-hover">{t('Kompakt – nur Icon, Name beim Darüberfahren')}</option>
-          </select>
-          <span class="help">{t('Gilt für alle Gruppen – außer denen, bei denen du unter „Gruppe bearbeiten“ eine eigene Kachelgröße gewählt hast.')} {t('Kompakte Kacheln zeigen keine Live-Daten, nur Icon und Status.')}</span>
-        </label>
+
+        <div hidden={lookPage !== 'motion'} class="look-page">
+          <div class="field">
+            <span>{t('Beim Öffnen')}</span>
+            <div class="seg2" role="radiogroup" aria-label={t('Beim Öffnen')}>
+              <button class:on={s.startAnim !== 'off'} role="radio" aria-checked={s.startAnim !== 'off'} onclick={() => saveSetting({ startAnim: '' })}>{t('Lichtwelle')}</button>
+              <button class:on={s.startAnim === 'off'} role="radio" aria-checked={s.startAnim === 'off'} onclick={() => saveSetting({ startAnim: 'off' })}>{t('Keine Animation')}</button>
+            </div>
+            <span class="help">{t('Die Kacheln kommen als Welle von oben links herein – beim Laden und beim Wechsel des Dashboards.')}</span>
+          </div>
+          <div class="field">
+            <span>{t('Licht im Hintergrund')}</span>
+            {#if bg.live}
+              <label class="look-slider">
+                <input type="range" min="0" max="100" step="5" bind:value={lightSpeed} onchange={() => setLight({ ...bg.live, speed: lightSpeed })} />
+                <span class="muted">{speedLabel(lightSpeed)}</span>
+              </label>
+            {:else}
+              <span class="help">{t('Kein Licht eingeschaltet – unter „Hintergrund“ lässt es sich einschalten.')}</span>
+            {/if}
+          </div>
+          <div class="field">
+            <span>{t('Festtags-Effekte')}</span>
+            <div class="seg2" role="radiogroup" aria-label={t('Festtags-Effekte')}>
+              <button class:on={s.seasonalFx !== 'false'} role="radio" aria-checked={s.seasonalFx !== 'false'} onclick={() => saveSetting({ seasonalFx: 'true' })}>{t('an (hinter den Kacheln)')}</button>
+              <button class:on={s.seasonalFx === 'false'} role="radio" aria-checked={s.seasonalFx === 'false'} onclick={() => saveSetting({ seasonalFx: 'false' })}>{t('aus')}</button>
+            </div>
+          </div>
+          <p class="help">{t('Mit „Bewegung reduzieren“ im System steht alles still – egal, was hier eingestellt ist.')}</p>
+        </div>
       </section>
+
+{#snippet preview()}
+  <!-- The look as it is now: picture, light, and a few tiles in the real tile style. -->
+  <div class="lp-stage" class:fx-dim={bg.pictures && s.backgroundFx === 'dim'} class:fx-soft={bg.pictures && s.backgroundFx === 'soft'}>
+    {#if previewPicture}<img class="lp-picture" src={previewPicture} alt="" />{/if}
+    {#if bg.live}<Ambient live={bg.live} mode={themeMode} box overlay={!!previewPicture} />{/if}
+    <div class="lp-tiles">
+      {#each [0, 1, 2, 3, 4, 5] as i (i)}
+        <div class="card lp-tile"><span class="lp-dot" style:background={i === 1 ? 'var(--accent)' : null}></span><span class="lp-line"></span></div>
+      {/each}
+    </div>
+  </div>
+{/snippet}
 
       <section hidden={current !== 'boards'} bind:this={sectionEls.boards}>
         <h3>{t('Dashboards')}</h3>
@@ -1076,4 +1269,31 @@
   .memory { list-style: none; margin: 2px 0; padding: 0; display: grid; gap: 4px; }
   .memory li { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border-radius: var(--r-sm); background: var(--surface-2); font-size: 13px; }
   .memory li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  /* Aussehen: start page with the look and four cards, one page each */
+  .look-head { display: flex; align-items: center; gap: 12px; }
+  .look-head h3 { margin: 0; }
+  .look-back { padding: 6px 10px; }
+  .look-home, .look-page { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; }
+  .look-home[hidden], .look-page[hidden] { display: none; }
+  .look-preview { position: relative; height: 190px; border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--border); }
+  .look-preview.small { height: 130px; }
+  .lp-stage { position: absolute; inset: 0; background: var(--bg); }
+  .lp-picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .fx-dim .lp-picture { filter: brightness(.55); }
+  .fx-soft .lp-picture { filter: brightness(.6) blur(4px); transform: scale(1.06); }
+  .lp-tiles { position: absolute; inset: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-content: start; }
+  .lp-tile { height: 46px; padding: 9px; display: flex; flex-direction: column; gap: 7px; box-sizing: border-box; }
+  .lp-dot { width: 14px; height: 14px; border-radius: 4px; background: var(--muted); }
+  .lp-line { height: 5px; width: 60%; border-radius: 3px; background: var(--border-strong); }
+  .look-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .look-card { display: flex; align-items: center; gap: 12px; padding: 12px; min-height: 78px; text-align: left; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); color: inherit; cursor: pointer; }
+  .look-card:hover { border-color: var(--accent); }
+  .look-thumb { width: 52px; height: 52px; flex: none; border-radius: var(--r-sm); border: 1px solid var(--border-strong); }
+  .look-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .look-text .muted { font-size: 13px; line-height: 1.35; }
+  .look-go { color: var(--accent-text); font-size: 20px; }
+  .look-slider { display: flex; align-items: center; gap: 12px; }
+  .look-slider input { flex: 1; accent-color: var(--accent); }
+  .swatch.from-light { color: #fff; font-size: 13px; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+  @media (max-width: 640px) { .look-cards { grid-template-columns: 1fr; } }
 </style>

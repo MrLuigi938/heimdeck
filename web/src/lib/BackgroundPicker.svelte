@@ -7,6 +7,7 @@
   import { toast } from './toast.svelte.js';
   import { t } from './i18n.svelte.js';
   import { uploadImage } from './upload.js';
+  import Ambient from './Ambient.svelte';
   import { parseBackgrounds, joinBackgrounds, BUILTIN_BACKGROUNDS, builtinUrl } from './backgrounds.js';
 
   let { value = '', photoTiles = [], onChange, compact = false } = $props();
@@ -95,7 +96,9 @@
     <div class="thumbs">
       {#each entries as e, i (i)}
         <div class="thumb" title={e.kind === 'album' || e.kind === 'builtin' ? e.name : e.url}>
-          {#if e.kind === 'album'}
+          {#if e.kind === 'live'}
+            <Ambient live={e.live} box />
+          {:else if e.kind === 'album'}
             <span class="album">📷<small>{e.name}</small></span>
           {:else}
             <img src={e.url} alt="" loading="lazy" />

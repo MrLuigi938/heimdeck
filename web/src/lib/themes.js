@@ -1,3 +1,4 @@
+import { liveOf, liveAccent } from './live.js';
 // Themes: a palette (colours in themes.css) and for the playful ones a skin
 // that also changes shapes and decoration. Neither changes the layout.
 // The setting "theme" holds the id; "auto" follows the system (Heimdeck
@@ -89,7 +90,7 @@ export function activeTheme(settings, boardTheme = '', now = new Date()) {
 }
 // applyTheme sets everything on <html>: data-theme (dark/light base),
 // data-palette and data-skin, the style options and the accent colour.
-export function applyTheme(settings, boardTheme = '') {
+export function applyTheme(settings, boardTheme = '', background = '') {
   const root = document.documentElement;
   const theme = activeTheme(settings, boardTheme);
   const mode = theme.mode || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
@@ -103,8 +104,10 @@ export function applyTheme(settings, boardTheme = '') {
   set('density', settings?.density || '');
   // The season adds decoration on top of any theme (status symbols, effects).
   set('season', activeSeason(settings, boardTheme)?.id || '');
-  // An accent of its own beats the theme's; empty = the theme's colour.
-  const accent = settings?.accent || theme.accent || '#5b8cff';
+  // An accent of its own beats the theme's; empty = the theme's colour;
+  // "live" = the first colour of the light over the background.
+  const fromLight = settings?.accent === 'live' ? liveOf(background) : null;
+  const accent = fromLight ? liveAccent(fromLight) : (settings?.accent !== 'live' && settings?.accent) || theme.accent || '#5b8cff';
   root.style.setProperty('--accent', accent);
   root.style.setProperty('--on-accent', onColor(accent));
   setReadableColors(root, accent);

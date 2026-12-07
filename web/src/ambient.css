@@ -1,0 +1,163 @@
+/* The living background (taken over from Moon Jelly, css/ambient.css):
+   forms of moving light, drawn with CSS only. Variables (live.js liveVars):
+   --amb-base ground, --amb-1..4 colours, --amb-k strength, --amb-f duration
+   factor, --pat-o / --pat-c pattern. Only transform and opacity move. */
+
+.amb-layer { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; contain: strict; background: var(--bg); }
+.amb-box { position: absolute; inset: 0; overflow: hidden; background: var(--bg); }
+/* Over a picture: no ground; in the dark look the light shines onto it (screen),
+   in the light look it lies on it softly. The whole layer blends, as it is
+   its own stacking context. */
+.amb-layer.amb-over, .amb-box.amb-over { background: transparent; }
+:root[data-theme='dark'] .amb-over { mix-blend-mode: screen; }
+:root[data-theme='light'] .amb-over { opacity: .75; }
+
+.amb-scene, .amb-pattern { position: absolute; inset: 0; overflow: hidden; }
+.amb-scene { container-type: size; }
+.amb-scene > * {
+  position: absolute; display: block; will-change: transform; backface-visibility: hidden;
+  animation-duration: calc(var(--d, 30s) * var(--amb-f, 1));
+  animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate;
+  --mix: color-mix(in srgb, var(--c, var(--amb-1)) min(100%, calc(var(--a, 60%) * var(--amb-k, 1))), transparent);
+}
+.amb-still .amb-scene > *, .amb-still .amb-pattern { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .amb-scene > *, .amb-pattern { animation: none !important; } }
+
+/* 1. Lichtkugeln */
+.amb-scene .orb { width: 72cqmax; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, var(--mix) 20%, transparent); }
+.amb-scene .o1 { --c: var(--amb-1); --a: 70%; left: -18cqmax; top: -22cqmax; animation-name: amb-drift-a; --d: 26s; }
+.amb-scene .o2 { --c: var(--amb-2); --a: 62%; right: -24cqmax; top: -14cqmax; animation-name: amb-drift-b; --d: 33s; }
+.amb-scene .o3 { --c: var(--amb-3); --a: 58%; left: 22cqw; bottom: -40cqmax; animation-name: amb-drift-c; --d: 38s; }
+.amb-scene .o4 { --c: var(--amb-4); --a: 46%; left: -26cqmax; bottom: -26cqmax; animation-name: amb-drift-b; animation-direction: alternate-reverse; --d: 44s; }
+.amb-scene .o5 { --c: var(--amb-2); --a: 40%; width: 40cqmax; right: 8cqw; top: 38cqh; animation-name: amb-drift-c; --d: 21s; }
+.amb-scene .orb.dim { --a: 34%; }
+@keyframes amb-drift-a { 0% { transform: translate3d(0,0,0) scale(1); } 50% { transform: translate3d(38%, 22%, 0) scale(1.18); } 100% { transform: translate3d(12%, 48%, 0) scale(.92); } }
+@keyframes amb-drift-b { 0% { transform: translate3d(0,0,0) scale(1.05); } 50% { transform: translate3d(-34%, 30%, 0) scale(.9); } 100% { transform: translate3d(-10%, 55%, 0) scale(1.2); } }
+@keyframes amb-drift-c { 0% { transform: translate3d(0,0,0) scale(.95); } 50% { transform: translate3d(-28%, -30%, 0) scale(1.15); } 100% { transform: translate3d(26%, -16%, 0) scale(1); } }
+
+/* 2. Polarlicht */
+.amb-scene .ribbon {
+  left: -30%; width: 160%; height: 34%;
+  background: linear-gradient(90deg, transparent 4%, var(--r1) 28%, var(--r2) 52%, var(--r3) 76%, transparent 96%);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 42%, #000 58%, transparent);
+          mask-image: linear-gradient(180deg, transparent, #000 42%, #000 58%, transparent);
+  animation-name: amb-sway;
+  --r1: color-mix(in srgb, var(--amb-1) min(100%, calc(60% * var(--amb-k, 1))), transparent);
+  --r2: color-mix(in srgb, var(--amb-3) min(100%, calc(55% * var(--amb-k, 1))), transparent);
+  --r3: color-mix(in srgb, var(--amb-2) min(100%, calc(50% * var(--amb-k, 1))), transparent);
+}
+.amb-scene .r1 { top: 6%; --d: 22s; }
+.amb-scene .r2 { top: 30%; --d: 29s; animation-direction: alternate-reverse;
+  --r1: color-mix(in srgb, var(--amb-2) min(100%, calc(50% * var(--amb-k, 1))), transparent);
+  --r2: color-mix(in srgb, var(--amb-4) min(100%, calc(45% * var(--amb-k, 1))), transparent);
+  --r3: color-mix(in srgb, var(--amb-1) min(100%, calc(45% * var(--amb-k, 1))), transparent); }
+.amb-scene .r3 { top: 54%; height: 26%; --d: 35s; opacity: .8; }
+@keyframes amb-sway {
+  0% { transform: translate3d(-8%, 0, 0) rotate(-9deg) scaleY(.75); }
+  50% { transform: translate3d(4%, 8%, 0) rotate(-3deg) scaleY(1.25); }
+  100% { transform: translate3d(9%, -4%, 0) rotate(-12deg) scaleY(.95); }
+}
+
+/* 3. Wellen */
+.amb-scene .wave {
+  left: 0; bottom: 0; width: 200%; height: 50%;
+  background: linear-gradient(180deg, var(--mix), transparent 120%);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 320' preserveAspectRatio='none'%3E%3Cpath d='M0 160C240 60 480 260 720 160S1200 60 1440 160V320H0Z'/%3E%3C/svg%3E") repeat-x 0 0 / 50% 100%;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 320' preserveAspectRatio='none'%3E%3Cpath d='M0 160C240 60 480 260 720 160S1200 60 1440 160V320H0Z'/%3E%3C/svg%3E") repeat-x 0 0 / 50% 100%;
+  animation-name: amb-wave; animation-timing-function: linear; animation-direction: normal;
+}
+.amb-scene .w1 { --c: var(--amb-1); --a: 50%; height: 62%; --d: 34s; }
+.amb-scene .w2 { --c: var(--amb-2); --a: 46%; height: 46%; --d: 24s; animation-direction: reverse; }
+.amb-scene .w3 { --c: var(--amb-3); --a: 42%; height: 30%; --d: 16s; }
+@keyframes amb-wave { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
+
+/* 4. Lichtstrahlen */
+.amb-scene .rays {
+  left: 50%; top: -70cqmax; width: 180cqmax; aspect-ratio: 1; margin-left: -90cqmax; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, var(--mix) 0deg 5deg, transparent 9deg 24deg);
+  -webkit-mask-image: radial-gradient(closest-side, #000 10%, transparent 70%);
+          mask-image: radial-gradient(closest-side, #000 10%, transparent 70%);
+  animation-name: amb-spin; animation-timing-function: linear; animation-direction: normal;
+}
+.amb-scene .ra1 { --c: var(--amb-1); --a: 26%; --d: 140s; }
+.amb-scene .ra2 { --c: var(--amb-2); --a: 20%; --d: 100s; animation-direction: reverse; background: repeating-conic-gradient(from 7deg, var(--mix) 0deg 3deg, transparent 7deg 31deg); }
+.amb-scene .glow { left: 50%; top: -30cqmax; width: 90cqmax; aspect-ratio: 1; margin-left: -45cqmax; border-radius: 50%; --c: var(--amb-3); --a: 55%; background: radial-gradient(closest-side, var(--mix), transparent); animation-name: amb-pulse; --d: 9s; }
+@keyframes amb-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes amb-pulse { from { transform: scale(.85); opacity: .7; } to { transform: scale(1.1); opacity: 1; } }
+
+/* 5. Farbstrom */
+.amb-scene .mesh {
+  left: 50%; top: 50%; width: 170cqmax; aspect-ratio: 1; margin: -85cqmax 0 0 -85cqmax; border-radius: 50%;
+  --m: min(100%, calc(55% * var(--amb-k, 1)));
+  background: conic-gradient(from 0deg,
+    color-mix(in srgb, var(--amb-1) var(--m), transparent), color-mix(in srgb, var(--amb-2) var(--m), transparent),
+    color-mix(in srgb, var(--amb-3) var(--m), transparent), color-mix(in srgb, var(--amb-4) var(--m), transparent),
+    color-mix(in srgb, var(--amb-1) var(--m), transparent));
+  -webkit-mask-image: radial-gradient(closest-side, transparent 6%, #000 30%, transparent 72%);
+          mask-image: radial-gradient(closest-side, transparent 6%, #000 30%, transparent 72%);
+  animation-name: amb-spin; animation-timing-function: linear; animation-direction: normal; --d: 70s;
+}
+.amb-scene .m2 { width: 110cqmax; margin: -55cqmax 0 0 -55cqmax; left: 72%; top: 70%; --d: 45s; animation-direction: reverse; opacity: .75; }
+
+/* 6. Geometrie */
+.amb-scene .shape { border: 2px solid var(--mix); border-radius: 50%; background: color-mix(in srgb, var(--c, var(--amb-1)) 6%, transparent); animation-name: amb-float; }
+.amb-scene .s1 { --c: var(--amb-1); --a: 60%; width: 46cqmax; aspect-ratio: 1; left: -8cqmax; top: 6cqh; --d: 30s; }
+.amb-scene .s2 { --c: var(--amb-2); --a: 60%; width: 24cqmax; aspect-ratio: 1; right: 10cqw; top: 12cqh; border-radius: 28%; --d: 24s; animation-name: amb-float-rot; }
+.amb-scene .s3 { --c: var(--amb-3); --a: 55%; width: 34cqmax; aspect-ratio: 1; right: -6cqmax; bottom: -6cqmax; border-style: dashed; --d: 40s; animation-name: amb-float-rot; }
+.amb-scene .s4 { --c: var(--amb-4); --a: 50%; width: 14cqmax; aspect-ratio: 1; left: 34cqw; bottom: 16cqh; border-radius: 22%; --d: 18s; animation-name: amb-float-rot; animation-direction: alternate-reverse; }
+@keyframes amb-float { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(14%, 18%, 0); } }
+@keyframes amb-float-rot { from { transform: translate3d(0, 0, 0) rotate(0deg); } to { transform: translate3d(-22%, 26%, 0) rotate(160deg); } }
+
+/* Pattern on top */
+.amb-pattern {
+  inset: -60px; color: var(--pat-c, #fff); opacity: var(--pat-o, .08);
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 25%, transparent 90%);
+          mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 25%, transparent 90%);
+  will-change: transform; animation: amb-pat-drift calc(80s * var(--amb-f, 1)) linear infinite alternate;
+}
+.pat-none { display: none; }
+.pat-grid { background-image: linear-gradient(currentColor 1px, transparent 1px), linear-gradient(90deg, currentColor 1px, transparent 1px); background-size: 56px 56px; }
+.pat-dots { background-image: radial-gradient(currentColor 1.3px, transparent 1.8px); background-size: 22px 22px; }
+.pat-hex { background-image: repeating-linear-gradient(0deg, currentColor 0 1px, transparent 1px 40px), repeating-linear-gradient(60deg, currentColor 0 1px, transparent 1px 40px), repeating-linear-gradient(120deg, currentColor 0 1px, transparent 1px 40px); }
+.pat-lines { background-image: repeating-linear-gradient(135deg, currentColor 0 1px, transparent 1px 16px); }
+.pat-grain { inset: -100px; opacity: calc(var(--pat-o, .08) * 2.2); -webkit-mask-image: none; mask-image: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: amb-grain .9s steps(5) infinite; }
+@keyframes amb-pat-drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-56px, -40px, 0); } }
+@keyframes amb-grain { 0% { transform: translate3d(0,0,0); } 25% { transform: translate3d(-30px, 20px, 0); } 50% { transform: translate3d(20px, -40px, 0); } 75% { transform: translate3d(-50px, -10px, 0); } 100% { transform: translate3d(10px, 30px, 0); } }
+
+/* Phones: fewer, cheaper layers. The small previews in the settings show fewer too. */
+@media (max-width: 760px), (pointer: coarse) {
+  .amb-layer .o5, .amb-layer .r3, .amb-layer .w3, .amb-layer .ra2, .amb-layer .m2, .amb-layer .s4 { display: none; }
+}
+.amb-box .o5, .amb-box .r3, .amb-box .w3, .amb-box .ra2, .amb-box .m2, .amb-box .s4 { display: none; }
+
+/* ---------- Start animation "Lichtwelle" ----------
+   On the first load only: the tiles of the page come in as a wave from the
+   top left – tilted a little, sharpening, a sheen passing over each once.
+   --wave is each element's place in the wave (set by Dashboard.svelte). */
+.start-wave .wave-in {
+  opacity: 0;
+  animation: wave-in .7s cubic-bezier(.2, .7, .2, 1) forwards;
+  animation-delay: calc(var(--wave, 0) * 70ms);
+  transform-origin: 50% 100%;
+}
+/* .tile has transform: translateZ(0), so it holds the sheen; ::after is taken by a theme. */
+.start-wave .tile.wave-in::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  /* The streak moves through the tile's own box: nothing shows outside it. */
+  background: linear-gradient(110deg, transparent 40%, color-mix(in srgb, #fff 24%, transparent) 50%, transparent 60%) no-repeat;
+  background-size: 300% 100%; background-position: 100% 0;
+  animation: wave-sheen .9s ease-out forwards;
+  animation-delay: calc(var(--wave, 0) * 70ms + 150ms);
+}
+@keyframes wave-in {
+  from { opacity: 0; transform: perspective(700px) rotateX(16deg) translateY(12px); filter: blur(5px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes wave-sheen { to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .start-wave .wave-in { animation: wave-fade .3s forwards; animation-delay: 0ms; }
+  .start-wave .tile.wave-in::before { display: none; }
+}
+@keyframes wave-fade { to { opacity: 1; } }

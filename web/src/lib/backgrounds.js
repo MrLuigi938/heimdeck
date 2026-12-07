@@ -1,9 +1,10 @@
 import { get } from './api.js';
+import { parseLive, formatLive } from './live.js';
 
 // A background is one entry per line: a picture address (uploaded or from
 // the web) or a photo album – "album:<tile>:<album id>:<name>". A single
 // address, as stored before 1.5, is a list of one. Heimdeck's own
-// backgrounds are "builtin:<id>".
+// backgrounds are "builtin:<id>", the light over them "live:…" (live.js).
 
 // Each is drawn twice – for the dark and for the light look – and the one
 // that fits the theme in effect is shown.
@@ -23,6 +24,8 @@ export function parseBackgrounds(value) {
     .map((l) => l.trim())
     .filter(Boolean)
     .map((l) => {
+      const live = parseLive(l);
+      if (live) return { kind: 'live', live, name: '' };
       const b = /^builtin:([a-z]+)$/.exec(l);
       if (b && builtinIds.has(b[1])) return { kind: 'builtin', id: b[1], name: BUILTIN_BACKGROUNDS.find((x) => x.id === b[1]).name, url: builtinUrl(b[1]) };
       const m = /^album:(\d+):([^:]+):?(.*)$/.exec(l);
@@ -30,8 +33,16 @@ export function parseBackgrounds(value) {
     });
 }
 
+/** A background value as its light (or null) and its pictures (the other lines). */
+export function splitBackground(value) {
+  const lines = String(value || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  return { live: lines.map(parseLive).find(Boolean) || null, pictures: lines.filter((l) => !parseLive(l)).join('\n') };
+}
+/** The light first, then the pictures. */
+export const joinBackground = (live, pictures) => [live ? formatLive(live) : '', String(pictures || '').trim()].filter(Boolean).join('\n');
+
 export const joinBackgrounds = (list) =>
-  list.map((e) => (e.kind === 'album' ? `album:${e.tile}:${e.album}:${e.name.replace(/\n/g, ' ')}` : e.kind === 'builtin' ? `builtin:${e.id}` : e.url)).join('\n');
+  list.map((e) => (e.kind === 'live' ? formatLive(e.live) : e.kind === 'album' ? `album:${e.tile}:${e.album}:${e.name.replace(/\n/g, ' ')}` : e.kind === 'builtin' ? `builtin:${e.id}` : e.url)).join('\n');
 
 // Album pictures, loaded once per page view (the server keeps them 10 minutes).
 const albumCache = new Map();
@@ -49,6 +60,7 @@ export async function backgroundImages(value) {
   for (const e of parseBackgrounds(value)) {
     if (e.kind === 'album') out.push(...(await albumImages(e)));
     else if (e.kind === 'builtin') out.push(builtinUrl(e.id));
+    else if (e.kind === 'live') continue;
     else out.push(e.url);
   }
   return out;
