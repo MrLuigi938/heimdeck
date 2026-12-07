@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Heimdeck als neuer Tab</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 520px; margin: 40px auto; padding: 0 20px; color: #1b2130; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input { width: 100%; box-sizing: border-box; padding: 9px 11px; font-size: 15px; border: 1px solid #c5cad6; border-radius: 8px; }
+  button { margin-top: 12px; padding: 9px 16px; font-size: 15px; border: 0; border-radius: 8px; background: #5b8cff; color: #fff; cursor: pointer; }
+  p { color: #5a6275; line-height: 1.5; }
+  #msg { color: #1f8a4c; }
+</style>
+</head>
+<body>
+<h1>Heimdeck als neuer Tab</h1>
+<form id="form">
+  <label for="url">Adresse deines Heimdeck</label>
+  <input id="url" type="url" placeholder="http://192.168.178.20:3000" required>
+  <button type="submit">Speichern</button>
+  <p id="msg" role="status"></p>
+</form>
+<p>Jeder neue Tab öffnet dann Heimdeck, und der Cursor steht in der Suche – du kannst sofort lostippen.</p>
+<script src="options.js"></script>
+</body>
+</html>

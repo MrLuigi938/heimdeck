@@ -241,7 +241,23 @@
   }
 
   // Clicking the field in the window view: anchored under it; on phones the full-screen window.
+  // The cursor waits in the field when the page loads (start page, a new tab
+  // through the Chrome extension, see extras/chrome-newtab), quietly: the window
+  // opens with the first letter or a click. Not on phones and tablets – the
+  // keyboard would pop up – and not when something else already has the focus.
+  let quiet = false;
+  $effect(() => {
+    if (!input || shape === 'icon' || phone() || matchMedia('(pointer: coarse)').matches) return;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    quiet = true;
+    input.focus({ preventScroll: true });
+    quiet = false;
+  });
+  function openOnType() {
+    if (view === 'window' && !windowOpen && !phone()) openAnchored();
+  }
   function onFieldFocus() {
+    if (quiet) return;
     if (view !== 'window') {
       open = q.length > 0;
     } else if (!windowOpen) {
@@ -270,7 +286,8 @@
   <input
     bind:this={input}
     bind:value={q}
-    oninput={onInput}
+    oninput={() => { openOnType(); onInput(); }}
+    onclick={openOnType}
     onfocus={onFieldFocus}
     onkeydown={onFieldKey}
     placeholder={(hasSearchServices ? t('Suchen in Diensten, Filmen, Serien, Dokumenten …') : t('Dienste suchen oder im Web suchen …')) + (shortcut ? `  ( ${shortcut} )` : '')}

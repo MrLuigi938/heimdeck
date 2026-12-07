@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Heimdeck als neuer Tab",
+  "description": "Öffnet Heimdeck in jedem neuen Tab – mit dem Cursor in der Suche statt in der Adressleiste.",
+  "version": "1.0.0",
+  "chrome_url_overrides": { "newtab": "newtab.html" },
+  "options_page": "options.html",
+  "permissions": ["storage"]
+}
