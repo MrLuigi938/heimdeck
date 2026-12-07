@@ -57,12 +57,14 @@ func (s *Server) recordHistory(ctx context.Context) {
 	now := time.Now().UnixMilli()
 	for _, t := range tiles {
 		keys := recordedKeys(t)
-		if len(keys) == 0 || ctx.Err() != nil {
+		integ, _ := integrations.Get(t.Integration)
+		keeps := integ != nil && integ.Def().Record
+		if (len(keys) == 0 && !keeps) || ctx.Err() != nil {
 			continue
 		}
 		// German labels: the keys are the German source texts.
 		w, pending, err := s.widget(t, i18n.DE, 20*time.Second)
-		if err != nil || pending || w == nil {
+		if err != nil || pending || w == nil || len(keys) == 0 {
 			continue
 		}
 		var pts []store.Point

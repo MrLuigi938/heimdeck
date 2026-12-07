@@ -92,6 +92,13 @@ func New(s *store.Store, a *auth.Auth, d *docker.Client, web fs.FS) *Server {
 		}
 		return out, err
 	}
+	integrations.SavePoints = func(tileID int64, pts []integrations.DataPoint) error {
+		list := make([]store.Point, len(pts))
+		for i, p := range pts {
+			list[i] = store.Point{Name: p.Name, T: p.T, Value: p.Value}
+		}
+		return s.AddPoints(tileID, list)
+	}
 	integrations.Register(dockerTile{srv})
 	integrations.Register(sceneTile{srv})
 	srv.migrateSettings()

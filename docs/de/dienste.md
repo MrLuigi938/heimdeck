@@ -68,6 +68,7 @@ Kachel hinzufügen, Dienst wählen und Adresse sowie API-Key (oder Benutzer und 
 | Home Assistant (Langlebiges Zugriffstoken) | gewählte Sensoren/Schalter mit eigenen Namen oder Übersicht (Lichter an, Updates, nicht verfügbare Geräte) | ✓ alle Entitäten | umschalten, Szenen und Skripte ausführen, Rollläden, Schlösser |
 | ioBroker (REST-API- oder Simple-API-Adapter) | gewählte Datenpunkte mit eigenen Namen oder Adapter-Status | ✓ Datenpunkte | Schalter umschalten |
 | evcc | PV, Haus, Netz, Batterie, Ladepunkte (aktualisiert alle 5 s) | | Lademodus wechseln (Aus, PV, Min+PV, Schnell, Smart) |
+| Stromzähler (Smart Meter) – Lesekopf mit lokaler API: IOmeter (Bridge, `/v1/reading`), Stromleser one (`/v1/data`) | Zählerstand, Verbrauch heute, gestern und im Monat, Kosten (mit Strompreis), Tarif 1 und 2, Einspeisung, aktuelle Leistung; Diagramme Verbrauch je Tag und Leistung der letzten 24 Std. Heimdeck speichert den Zählerstand alle 5 Min. und rechnet daraus die Tage. Leistung und Nachkommastellen erst mit Zähler-PIN (vom Netzbetreiber) | | |
 | WLED | An/Aus, Helligkeit, Effekt, Presets | ✓ Presets | An/Aus, Helligkeit, Preset anwenden |
 | Shelly (lokal, Gen1 bis Gen4) | Leistung, Energie, Temperatur, Luftfeuchte, Akku, WLAN, Firmware-Updates | | Relais und Lichter schalten, Rollläden öffnen/stoppen/schließen |
 | **Sonstige** | | | |

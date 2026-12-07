@@ -68,6 +68,7 @@ Add a tile, choose the service and enter its address and API key (or user and pa
 | Home Assistant (long-lived access token) | chosen sensors/switches with your own names, or overview (lights on, updates, unavailable devices) | ✓ all entities | toggle, run scenes and scripts, covers, locks |
 | ioBroker (REST API or Simple API adapter) | chosen data points with your own names, or adapter status | ✓ data points | toggle switches |
 | evcc | PV, home, grid, battery, charge points (refreshes every 5 s) | | change charge mode (off, PV, min+PV, fast, smart) |
+| Electricity meter (smart meter) – reading head with a local API: IOmeter (bridge, `/v1/reading`), Stromleser one (`/v1/data`) | meter reading, use today, yesterday and this month, cost (with a price), tariff 1 and 2, fed in, power now; charts of use per day and power over 24 h. Heimdeck keeps the reading every 5 min and works out the days from it. Power and decimals only with the meter PIN (from the grid operator) | | |
 | WLED | on/off, brightness, effect, presets | ✓ presets | on/off, brightness, apply preset |
 | Shelly (local, Gen1 to Gen4) | power, energy, temperature, humidity, battery, Wi-Fi, firmware updates | | switch relays and lights, open/stop/close covers |
 | **Other** | | | |

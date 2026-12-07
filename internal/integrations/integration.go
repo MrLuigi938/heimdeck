@@ -76,6 +76,9 @@ type Definition struct {
 	// Refresh is how often the tile reloads, in seconds (default 15), for
 	// values that change quickly such as energy flows.
 	Refresh int `json:"refresh,omitempty"`
+	// Record: the server loads the tile every five minutes also when nobody
+	// looks, because the integration keeps values from it (the meter's counter).
+	Record bool `json:"-"`
 }
 
 // Instance is a configured tile, as seen by an integration.
