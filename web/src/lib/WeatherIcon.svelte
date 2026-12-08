@@ -6,6 +6,7 @@
   // size goes into the style, not the width attribute: SVG attributes do not
   // take var(), and the symbol would fill the whole block.
   // kind: clear, partly, cloudy, fog, drizzle, rain, heavy, snow, storm
+  import { slowMotion } from './slowMotion.js';
   let { kind = 'cloudy', day = true, animate = true, size = '1em' } = $props();
 
   let sky = $derived(kind === 'clear' || kind === 'partly');
@@ -15,7 +16,7 @@
   let small = $derived(kind === 'partly' || kind === 'drizzle');
 </script>
 
-<svg class="wi" class:anim={animate} viewBox="0 0 64 64" style:width={size} style:height={size} aria-hidden="true">
+<svg class="wi" class:anim={animate} use:slowMotion viewBox="0 0 64 64" style:width={size} style:height={size} aria-hidden="true">
   {#if sky || (day && (kind === 'drizzle'))}
     {#if day}
       <g class="sun" style:transform-origin={small ? '24px 22px' : '32px 32px'}>

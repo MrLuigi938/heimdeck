@@ -23,6 +23,7 @@
   import { backgroundImages, pickBackground, backgroundTone } from './backgrounds.js';
   import { liveOf } from './live.js';
   import Ambient from './Ambient.svelte';
+  import { setMotion } from './slowMotion.js';
   import AiChat from './AiChat.svelte';
   import SeasonFx from './SeasonFx.svelte';
   import DisplayMode from './DisplayMode.svelte';
@@ -386,6 +387,8 @@
   // soft (setting backgroundFx).
   let live = $derived(liveOf(board?.background || settings.background || ''));
   let onPicture = $state(false);
+  // How many frames a second the decoration moves at (slowMotion.js).
+  $effect(() => setMotion(settings.motionFps));
   $effect(() => {
     const fx = settings.backgroundFx || '';
     if (fx) document.body.dataset.bgFx = fx;

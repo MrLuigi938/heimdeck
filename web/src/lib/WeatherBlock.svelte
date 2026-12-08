@@ -1,6 +1,7 @@
 <script>
   import { t } from './i18n.svelte.js';
   import WeatherIcon from './WeatherIcon.svelte';
+  import { slowMotion } from './slowMotion.js';
 
   // The weather block: now, the next hours as a curve with rain bars, the
   // coming days with their range – as much as its size allows. With "mood"
@@ -60,7 +61,7 @@
 
 <div class="wx shape-{shape}" class:mood={!!mood} data-mood={mood || null}>
   {#if falling}
-    <div class="fx {falling}" aria-hidden="true">
+    <div class="fx {falling}" aria-hidden="true" use:slowMotion>
       {#each particles as p, i (i)}<i style:left="{p.x}%" style:animation-duration="{falling === 'snow' ? p.d * 6 : p.d}s" style:animation-delay="{p.delay}s" style:--s={p.s}></i>{/each}
     </div>
   {/if}

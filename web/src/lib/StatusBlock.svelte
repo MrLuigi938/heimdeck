@@ -1,5 +1,6 @@
 <script>
   import { t } from './i18n.svelte.js';
+  import { slowMotion } from './slowMotion.js';
 
   // Is everything running? "All good – 38 services reachable" or which ones
   // are down; a click on one jumps to its group.
@@ -17,7 +18,7 @@
 
 <div class="status shape-{shape}" class:bad={!ok} class:none={!checked.length}>
   <div class="head">
-    <span class="dot" aria-hidden="true"></span>
+    <span class="dot" aria-hidden="true" use:slowMotion></span>
     {#if !checked.length}
       <span class="what" title={t('Noch keine Statusprüfung')}>{shape === 'mini' ? '–' : t('Noch keine Statusprüfung')}</span>
     {:else if shape === 'mini'}

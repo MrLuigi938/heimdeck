@@ -5,11 +5,13 @@
   // theme's background colour.
   import '../ambient.css';
   import { liveStyleString } from './live.js';
+  import { slowMotion } from './slowMotion.js';
 
   let { live, mode = 'dark', box = false, overlay = false } = $props();
 </script>
 
-<div class={box ? 'amb-box' : 'amb-layer'} class:amb-over={overlay} class:amb-still={live.speed === 0} style={liveStyleString(live, mode)} aria-hidden="true">
+<!-- slowMotion: the light moves at a few frames a second (see slowMotion.js). -->
+<div class={box ? 'amb-box' : 'amb-layer'} class:amb-over={overlay} class:amb-still={live.speed === 0} style={liveStyleString(live, mode)} aria-hidden="true" use:slowMotion>
   <div class="amb-scene">
     {#if live.style === 'orbs'}
       <i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i><i class="orb o4"></i><i class="orb o5"></i>

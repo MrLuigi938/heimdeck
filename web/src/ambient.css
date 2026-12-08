@@ -20,7 +20,9 @@
   animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate;
   --mix: color-mix(in srgb, var(--c, var(--amb-1)) min(100%, calc(var(--a, 60%) * var(--amb-k, 1))), transparent);
 }
-.amb-still .amb-scene > *, .amb-still .amb-pattern { animation-play-state: paused !important; }
+/* Standing still: no animation at all (the clock of slowMotion.js would move
+   a paused one on, and a still picture needs no frames). */
+.amb-still .amb-scene > *, .amb-still .amb-pattern { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .amb-scene > *, .amb-pattern { animation: none !important; } }
 
 /* 1. Lichtkugeln */

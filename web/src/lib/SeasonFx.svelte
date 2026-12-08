@@ -1,6 +1,7 @@
 <script>
   import { untrack } from 'svelte';
   import { adventCandles } from './themes.js';
+  import { slowMotion } from './slowMotion.js';
 
   // Moving decoration of the seasonal themes ("Saison-Deko"): bats at
   // Halloween, fireworks at New Year, snow and a string of lights at Christmas,
@@ -70,7 +71,7 @@
   const stars = many(80, () => ({ x: rnd(0, 100), y: rnd(0, 75), size: rnd(1, 2.6), delay: -rnd(0, 4), dur: rnd(2.5, 5) }));
 </script>
 
-<div class="fx" class:still aria-hidden="true">
+<div class="fx" class:still aria-hidden="true" use:slowMotion>
   {#if season === 'christmas' || season === 'advent'}
     {#if !still}
       {#each season === 'advent' ? flakes.slice(0, 14) : flakes as f}
