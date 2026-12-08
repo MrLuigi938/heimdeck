@@ -150,23 +150,13 @@ Shows running and stopped containers. Two extras can be enabled in the settings 
 
 ## Custom API tile
 
-For everything without its own integration: choose the tile “Custom API”, enter the address and describe what to show. Example for a response like `{"cpu": 0.42, "disk": {"used": 550000000000}, "devices": [{"name": "NAS", "online": true}]}`:
+For everything without its own integration: any service that answers with JSON can become a tile with values, a list, buttons and search. Choose the tile “Custom API”, enter the address and describe what to show, for example:
 
 ```
 Values:
-  CPU = cpu | ratio
-  Used = disk.used | bytes
-  Online = devices[online=true].# | number warn<1
-List:       devices
-List item:  title = name
-            badge = online | bool
-Buttons:    Restart = POST /api/restart
+  CPU    = cpu | ratio warn>0.8
+  Disk   = disk.used | bytes
+  Online = devices[online=true].# | number bad<1
 ```
 
-- **Paths**: `a.b.c`, `list[0]`, `list[-1]` (last), `list.#` (count), `list[field=value]` (filter, also `!=`, `>`, `<`).
-- **Formats**: `text`, `number[:decimals]`, `bytes`, `percent`, `ratio` (0–1 → %), `duration` (seconds), `date`, `since`, `bool`. Add a unit after it (`number:1 °C`) and colors (`ok=up`, `warn>80`, `bad<10`).
-- **List items**: `title`, `subtitle`, `badge`, `progress`, `url`; combine paths with `+` (`subtitle = artist + album`).
-- **Search**: optionally a path with `{q}` as placeholder (e.g. `/api/search?q={q}`) makes the API part of the global search.
-- **Headers** such as `Authorization: Bearer …` are stored encrypted.
-
-Without any values the tile shows the raw response – handy for finding the paths.
+**The full guide – how it works, a step-by-step walkthrough, every path, format and color option, examples and troubleshooting – is on its own page: [Custom API tile](custom-api.md).**

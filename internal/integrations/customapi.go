@@ -209,7 +209,7 @@ func (c customAPI) items(in *Instance, data any, path string, max int) ([]Item, 
 		if p := fields["progress"]; p != "" {
 			if v, ok := lookup(el, strings.TrimSpace(strings.Split(p, "|")[0])); ok {
 				if f, ok := toFloat(v); ok {
-					if f <= 1 && strings.Contains(p, "anteil") {
+					if f <= 1 && (strings.Contains(p, "anteil") || strings.Contains(p, "ratio")) {
 						f *= 100
 					}
 					it.Progress = pct(f)

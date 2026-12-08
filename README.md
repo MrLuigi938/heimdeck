@@ -95,6 +95,7 @@ Open `http://<your-server>:3000`, create your user and click 🐳 to add your co
 | [Installation](docs/installation.md) | Docker Compose, Debian/Ubuntu, Proxmox LXC, binary, updating, configuration, reverse proxy |
 | [Usage](docs/usage.md) | Moving from Heimdall, home/away, notifications, Docker labels, icons, backup, troubleshooting, keyboard shortcuts, tips |
 | [Supported services](docs/services.md) | All integrations, connecting Proxmox, the Docker tile, the custom API tile |
+| [Custom API tile](docs/custom-api.md) | Turning any JSON service into a tile: step by step, paths, formats, colors, list, buttons, search, troubleshooting |
 | [Development](docs/development.md) | Building from source, adding an integration |
 
 ## Supported services (excerpt)
