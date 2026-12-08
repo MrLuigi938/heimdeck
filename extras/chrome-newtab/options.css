@@ -1,0 +1,69 @@
+/* The look of Heimdeck's own dark theme (and its light one). */
+:root {
+  --bg: #0f1115; --surface: rgba(28, 31, 38, .82); --surface-2: rgba(40, 44, 54, .9);
+  --border: rgba(255, 255, 255, .08); --border-strong: rgba(255, 255, 255, .16);
+  --text: #e8eaf0; --muted: #9097a6; --accent: #5b8cff; --accent-text: #8fb0ff;
+  --ok: #3ecf8e; --bad: #f2555a;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #eef1f6; --surface: rgba(255, 255, 255, .86); --surface-2: #f3f5f9;
+    --border: rgba(20, 30, 50, .1); --border-strong: rgba(20, 30, 50, .2);
+    --text: #1b2130; --muted: #5d6577; --accent-text: #2f5fd6; --ok: #138a55; --bad: #c62f35;
+    color-scheme: light;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  display: grid; place-items: start center; padding: 56px 16px;
+}
+/* A still glow of Heimdeck's light behind the card. */
+.glow {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(40vmax 30vmax at 15% 0%, rgba(76, 99, 255, .35), transparent 70%),
+    radial-gradient(40vmax 30vmax at 90% 10%, rgba(168, 85, 247, .28), transparent 70%),
+    radial-gradient(50vmax 30vmax at 50% 110%, rgba(14, 165, 200, .22), transparent 70%);
+}
+.card {
+  width: 100%; max-width: 560px; padding: 28px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--border);
+  backdrop-filter: blur(14px); box-shadow: 0 8px 30px rgba(0, 0, 0, .35);
+  display: flex; flex-direction: column; gap: 22px;
+}
+header { display: flex; align-items: center; gap: 16px; }
+header img { border-radius: 14px; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+h2 { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.first { padding: 12px 14px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
+form { display: flex; flex-direction: column; gap: 8px; }
+label { font-weight: 600; }
+input {
+  width: 100%; padding: 11px 14px; font: inherit; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 10px; outline: none;
+}
+input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+.help { font-size: 13px; color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+button {
+  min-height: 40px; padding: 0 16px; font: inherit; font-weight: 600; cursor: pointer;
+  color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 10px;
+}
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover { filter: brightness(1.08); }
+.msg { min-height: 1.5em; font-size: 14px; }
+.msg.ok { color: var(--ok); }
+.msg.bad { color: var(--bad); }
+ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+section { display: flex; flex-direction: column; gap: 10px; }
+footer { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--border); padding-top: 14px; }
+a { color: var(--accent-text); text-decoration: none; }
+a:hover { text-decoration: underline; }

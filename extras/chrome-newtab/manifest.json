@@ -1,9 +1,20 @@
 {
   "manifest_version": 3,
-  "name": "Heimdeck als neuer Tab",
-  "description": "Öffnet Heimdeck in jedem neuen Tab – mit dem Cursor in der Suche statt in der Adressleiste.",
+  "name": "Heimdeck",
+  "short_name": "Heimdeck",
+  "description": "__MSG_description__",
   "version": "1.0.0",
+  "default_locale": "de",
+  "author": "Luis Blum",
+  "homepage_url": "https://github.com/MrLuigi938/heimdeck",
+  "minimum_chrome_version": "110",
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "action": {
+    "default_title": "__MSG_actionTitle__",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" }
+  },
+  "background": { "service_worker": "background.js" },
   "chrome_url_overrides": { "newtab": "newtab.html" },
-  "options_page": "options.html",
+  "options_ui": { "page": "options.html", "open_in_tab": true },
   "permissions": ["storage"]
 }

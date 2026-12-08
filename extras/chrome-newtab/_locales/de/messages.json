@@ -1,0 +1,22 @@
+{
+  "description": { "message": "Heimdeck in jedem neuen Tab – mit dem Cursor gleich in der Suche statt in der Adressleiste." },
+  "actionTitle": { "message": "Heimdeck öffnen" },
+  "tagline": { "message": "Dein Dashboard in jedem neuen Tab" },
+  "addressLabel": { "message": "Adresse deines Heimdeck" },
+  "addressHelp": { "message": "So, wie du Heimdeck im Browser aufrufst – z. B. http://192.168.178.20:3000" },
+  "save": { "message": "Speichern" },
+  "check": { "message": "Verbindung prüfen" },
+  "open": { "message": "Heimdeck öffnen" },
+  "saved": { "message": "Gespeichert. Öffne einen neuen Tab zum Ausprobieren." },
+  "badScheme": { "message": "Die Adresse muss mit http:// oder https:// beginnen." },
+  "checking": { "message": "Prüfe …" },
+  "reachable": { "message": "Heimdeck antwortet unter dieser Adresse." },
+  "unreachable": { "message": "Unter dieser Adresse antwortet kein Heimdeck. Stimmt die Adresse, und ist der Rechner im selben Netz?" },
+  "firstRun": { "message": "Noch ein Schritt: Trag die Adresse deines Heimdeck ein, dann öffnet jeder neue Tab dein Dashboard." },
+  "howTitle": { "message": "So funktioniert es" },
+  "how1": { "message": "Jeder neue Tab öffnet Heimdeck, und der Cursor steht in der Suche – einfach lostippen." },
+  "how2": { "message": "Fragt Chrome, ob die Seite für neue Tabs so bleiben soll: „Änderungen beibehalten“." },
+  "how3": { "message": "Das Heimdeck-Symbol in der Leiste öffnet dein Dashboard jederzeit." },
+  "privacy": { "message": "Gespeichert wird nur die Adresse, in deinem Chrome. Das Plugin sendet nichts irgendwohin." },
+  "by": { "message": "von Luis Blum" }
+}

@@ -218,6 +218,16 @@
       toast(err.message, 'bad');
     }
   }
+  // The address to enter in the Chrome extension.
+  async function copyOrigin() {
+    try {
+      await navigator.clipboard.writeText(location.origin);
+      toast(t('Adresse kopiert'), 'ok');
+    } catch {
+      toast(location.origin);
+    }
+  }
+
   // ---- Aussehen: a start page and four pages ----
   const LOOK_PAGES = [
     { id: 'theme', name: 'Theme' },
@@ -277,7 +287,8 @@
       return [style, size, corners, s.density === 'compact' ? t('kompakte Abstände') : ''].filter(Boolean).join(' · ');
     }
     return [s.startAnim === 'off' ? t('Keine Start-Animation') : t('Lichtwelle beim Öffnen'),
-      bg.live ? `${t('Licht')} ${speedLabel(bg.live.speed)}` : '', s.seasonalFx === 'false' ? t('Festtags-Effekte aus') : ''].filter(Boolean).join(' · ');
+      bg.live ? `${t('Licht')} ${speedLabel(bg.live.speed)}` : '', s.seasonalFx === 'false' ? t('Festtags-Effekte aus') : '',
+      s.motionFps === 'smooth' ? t('flüssig (24)') : s.motionFps === 'eco' ? t('sparsam (12)') : ''].filter(Boolean).join(' · ');
   }
   function lookThumb(id) {
     if (id === 'theme') {
@@ -560,6 +571,23 @@
         <p class="help indent">{t('Auf einer frei angeordneten Seite kommt die Leiste als Block dazu (Seite anordnen → ＋ Block → Sprungleiste). Mit diesem Häkchen bleibt der Block beim Scrollen oben stehen.')}</p>
         <label class="check"><input type="checkbox" checked={s.jumpButton !== 'false'} onchange={setFlag('jumpButton')} /> {t('Auf dem Handy: Knopf zum Springen unten rechts')}</label>
         <p class="help indent">{t('Erscheint beim Herunterscrollen und öffnet die Liste der Gruppen. Springen geht auch immer über die Suche.')}</p>
+
+        <!-- The Chrome extension (extras/chrome-newtab): Heimdeck as the new tab,
+             with the cursor in its search instead of the address bar. -->
+        <div class="ext-card">
+          <img src="/icon.svg" width="44" height="44" alt="" />
+          <div class="ext-text">
+            <strong>{t('Heimdeck als neuer Tab in Chrome')}</strong>
+            <span class="help">{t('Chrome setzt den Cursor in einem neuen Tab immer in die Adressleiste – auch wenn Heimdeck dort als Seite eingestellt ist. Das Heimdeck-Plugin öffnet dein Dashboard so, dass du sofort in der Suche tippen kannst. Für Chrome und Edge.')}</span>
+            <ol class="ext-steps">
+              <li>{t('Plugin herunterladen und den ZIP-Ordner entpacken.')}</li>
+              <li>{@html t('In Chrome {page} öffnen und oben rechts den <b>Entwicklermodus</b> einschalten.', { page: '<code>chrome://extensions</code>' })}</li>
+              <li>{@html t('<b>Entpackte Erweiterung laden</b> und den entpackten Ordner wählen.')}</li>
+              <li>{t('Auf der Seite, die sich öffnet, diese Adresse eintragen:')} <button class="small" onclick={copyOrigin}>{location.origin} ⧉</button></li>
+            </ol>
+            <div class="row"><a class="button primary small" href="/api/extension/chrome.zip" download>⬇ {t('Plugin herunterladen')}</a></div>
+          </div>
+        </div>
       </section>
 
       <section hidden={current !== 'look'} bind:this={sectionEls.look}>
@@ -773,6 +801,15 @@
             {:else}
               <span class="help">{t('Kein Licht eingeschaltet – unter „Hintergrund“ lässt es sich einschalten.')}</span>
             {/if}
+          </div>
+          <div class="field">
+            <span>{t('Bilder pro Sekunde')}</span>
+            <div class="seg2" role="radiogroup" aria-label={t('Bilder pro Sekunde')}>
+              {#each [['', 'automatisch'], ['smooth', 'flüssig (24)'], ['eco', 'sparsam (12)']] as [id, label]}
+                <button class:on={(s.motionFps || '') === id} role="radio" aria-checked={(s.motionFps || '') === id} onclick={() => saveSetting({ motionFps: id })}>{t(label)}</button>
+              {/each}
+            </div>
+            <span class="help">{t('Licht, Schnee und Wettersymbole bewegen sich langsam – wenige Bilder pro Sekunde sehen genauso aus und sparen viel Leistung, denn bei jedem Bild muss der Browser das Glas aller Kacheln neu berechnen. Automatisch: 24, im Akkubetrieb und auf Handys und Tablets 12.')}</span>
           </div>
           <div class="field">
             <span>{t('Festtags-Effekte')}</span>
@@ -1296,4 +1333,10 @@
   .look-slider input { flex: 1; accent-color: var(--accent); }
   .swatch.from-light { color: #fff; font-size: 13px; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
   @media (max-width: 640px) { .look-cards { grid-template-columns: 1fr; } }
+  /* Heimdeck as the new tab in Chrome (Allgemein) */
+  .ext-card { display: flex; gap: 14px; align-items: flex-start; margin-top: 18px; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
+  .ext-card img { flex: none; border-radius: 10px; }
+  .ext-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .ext-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+  .ext-steps code { font-size: 13px; }
 </style>

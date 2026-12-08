@@ -4,7 +4,7 @@
 // closes itself. Heimdeck then puts the cursor in its search.
 chrome.storage.sync.get({ url: '' }, ({ url }) => {
   if (!url) {
-    chrome.runtime.openOptionsPage();
+    location.replace('options.html?first=1');
     return;
   }
   chrome.tabs.getCurrent((tab) => {

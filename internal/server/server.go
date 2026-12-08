@@ -156,6 +156,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/search", s.handleSearch)
 	api.HandleFunc("GET /api/discover", s.adminOnly(s.handleDiscover))
 	api.HandleFunc("GET /api/export", s.handleExport)
+	api.HandleFunc("GET /api/extension/chrome.zip", handleChromeExtension)
 	api.HandleFunc("POST /api/import", s.handleImport)
 	api.HandleFunc("GET /api/debug/goroutines", s.adminOnly(s.handleGoroutines))
 	// Accounts (admin) and sharing dashboards (everyone).

@@ -1,26 +1,52 @@
 <!doctype html>
-<html lang="de">
+<html>
 <head>
 <meta charset="utf-8">
-<title>Heimdeck als neuer Tab</title>
-<style>
-  body { font-family: system-ui, sans-serif; max-width: 520px; margin: 40px auto; padding: 0 20px; color: #1b2130; }
-  label { display: block; font-weight: 600; margin-bottom: 6px; }
-  input { width: 100%; box-sizing: border-box; padding: 9px 11px; font-size: 15px; border: 1px solid #c5cad6; border-radius: 8px; }
-  button { margin-top: 12px; padding: 9px 16px; font-size: 15px; border: 0; border-radius: 8px; background: #5b8cff; color: #fff; cursor: pointer; }
-  p { color: #5a6275; line-height: 1.5; }
-  #msg { color: #1f8a4c; }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heimdeck</title>
+<link rel="icon" href="icons/icon32.png">
+<link rel="stylesheet" href="options.css">
 </head>
 <body>
-<h1>Heimdeck als neuer Tab</h1>
-<form id="form">
-  <label for="url">Adresse deines Heimdeck</label>
-  <input id="url" type="url" placeholder="http://192.168.178.20:3000" required>
-  <button type="submit">Speichern</button>
-  <p id="msg" role="status"></p>
-</form>
-<p>Jeder neue Tab öffnet dann Heimdeck, und der Cursor steht in der Suche – du kannst sofort lostippen.</p>
+<div class="glow" aria-hidden="true"></div>
+<main class="card">
+  <header>
+    <img src="icons/icon128.png" width="56" height="56" alt="">
+    <div>
+      <h1>Heimdeck</h1>
+      <p class="muted" data-i18n="tagline"></p>
+    </div>
+  </header>
+
+  <p class="first" id="first" hidden data-i18n="firstRun"></p>
+
+  <form id="form" novalidate>
+    <label for="url" data-i18n="addressLabel"></label>
+    <input id="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://192.168.178.20:3000" required>
+    <p class="help" data-i18n="addressHelp"></p>
+    <div class="row">
+      <button type="submit" class="primary" data-i18n="save"></button>
+      <button type="button" id="check" data-i18n="check"></button>
+      <button type="button" id="open" data-i18n="open" hidden></button>
+    </div>
+    <p id="msg" class="msg" role="status"></p>
+  </form>
+
+  <section>
+    <h2 data-i18n="howTitle"></h2>
+    <ul>
+      <li data-i18n="how1"></li>
+      <li data-i18n="how2"></li>
+      <li data-i18n="how3"></li>
+    </ul>
+    <p class="muted small" data-i18n="privacy"></p>
+  </section>
+
+  <footer class="muted small">
+    <span>Heimdeck <span id="version"></span> · <span data-i18n="by"></span></span>
+    <a href="https://github.com/MrLuigi938/heimdeck" target="_blank" rel="noopener">GitHub</a>
+  </footer>
+</main>
 <script src="options.js"></script>
 </body>
 </html>

@@ -35,6 +35,8 @@ jobs:
             tar -czf "dist/$name.tar.gz" -C "build/$name" .
           done
           cp install/install.sh install/proxmox-lxc.sh dist/
+          # The Chrome extension (Heimdeck as the new tab), its files at the top.
+          (cd extras/chrome-newtab && zip -qr "../../dist/heimdeck-chrome-extension.zip" .)
           cd dist && sha256sum * > checksums.txt
       - uses: softprops/action-gh-release@v2
         with:

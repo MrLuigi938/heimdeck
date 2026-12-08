@@ -1,0 +1,22 @@
+{
+  "description": { "message": "Heimdeck in every new tab – with the cursor right in its search instead of the address bar." },
+  "actionTitle": { "message": "Open Heimdeck" },
+  "tagline": { "message": "Your dashboard in every new tab" },
+  "addressLabel": { "message": "Address of your Heimdeck" },
+  "addressHelp": { "message": "The way you open Heimdeck in the browser – e.g. http://192.168.178.20:3000" },
+  "save": { "message": "Save" },
+  "check": { "message": "Check connection" },
+  "open": { "message": "Open Heimdeck" },
+  "saved": { "message": "Saved. Open a new tab to try it." },
+  "badScheme": { "message": "The address has to start with http:// or https://." },
+  "checking": { "message": "Checking …" },
+  "reachable": { "message": "Heimdeck answers at this address." },
+  "unreachable": { "message": "No Heimdeck answers at this address. Is the address right, and is this computer in the same network?" },
+  "firstRun": { "message": "One more step: enter the address of your Heimdeck, and every new tab opens your dashboard." },
+  "howTitle": { "message": "How it works" },
+  "how1": { "message": "Every new tab opens Heimdeck with the cursor in its search – just start typing." },
+  "how2": { "message": "When Chrome asks whether to keep the new tab page: “Keep changes”." },
+  "how3": { "message": "The Heimdeck icon in the toolbar opens your dashboard any time." },
+  "privacy": { "message": "Only the address is stored, in your Chrome. The extension sends nothing anywhere." },
+  "by": { "message": "by Luis Blum" }
+}
