@@ -1025,12 +1025,30 @@ func (s *Server) handleChoices(w http.ResponseWriter, r *http.Request) {
 // with a few unreachable services every other request, e.g. deleting a group,
 // queued behind them for minutes.)
 func (s *Server) widget(t store.Tile, lang string, wait time.Duration) (w *integrations.Widget, pending bool, err error) {
-	return s.widgetWait(t, lang, wait, false)
+	return s.widgetWait(t, lang, wait, -1)
 }
 
-// widgetWait with fresh = true waits for the new result instead of returning a
-// stale one (pending when it does not come in time).
-func (s *Server) widgetWait(t store.Tile, lang string, wait time.Duration, fresh bool) (w *integrations.Widget, pending bool, err error) {
+// recentAge is how old live data may be for reports, the AI and workflows.
+const recentAge = 2 * time.Minute
+
+// widgetRecent is widget for everything that decides or tells something from
+// the data: a value from the last time someone looked at the page (maybe last
+// night) does not count, so it waits for a new one. pending = none came in time.
+func (s *Server) widgetRecent(t store.Tile, lang string, wait time.Duration) (w *integrations.Widget, pending bool, err error) {
+	return s.widgetWait(t, lang, wait, recentAge)
+}
+
+// lastWidget is the newest result there is, however old, and when it came.
+func (s *Server) lastWidget(t store.Tile, lang string) (*integrations.Widget, time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c := s.widgets[widgetKey(t.ID, lang)]
+	return c.val, c.at
+}
+
+// widgetWait waits for a new result when the one it has is older than maxAge
+// (pending when none comes in time); with maxAge < 0 it returns any at once.
+func (s *Server) widgetWait(t store.Tile, lang string, wait, maxAge time.Duration) (w *integrations.Widget, pending bool, err error) {
 	key := widgetKey(t.ID, lang)
 	s.mu.Lock()
 	c, ok := s.widgets[key]
@@ -1054,7 +1072,7 @@ func (s *Server) widgetWait(t store.Tile, lang string, wait time.Duration, fresh
 		go s.fetchWidget(t, lang, key, gen, done)
 	}
 	s.mu.Unlock()
-	if ok && !fresh {
+	if ok && (maxAge < 0 || time.Since(c.at) < maxAge) {
 		return c.val, false, c.err // stale, refreshed in the background
 	}
 	select {
@@ -1137,7 +1155,11 @@ func (s *Server) handleWidget(w http.ResponseWriter, r *http.Request) {
 			data = withoutActions(data)
 		}
 		noteWidget(uid(r), t.ID, data)
-		writeJSON(w, map[string]any{"widget": data})
+		out := map[string]any{"widget": data}
+		if _, at := s.lastWidget(t, langOf(r)); time.Since(at) > time.Minute {
+			out["stale"] = true // being refreshed right now: the page asks again in a moment
+		}
+		writeJSON(w, out)
 	}
 }
 
@@ -1483,184 +1505,6 @@ func proxmoxSuggestions(r *http.Request, host store.Tile, guests []integrations.
 		out = append(out, sg)
 	}
 	return out
-}
-
-// ---- backup ----
-
-type exportTile struct {
-	Name        string            `json:"name"`
-	URL         string            `json:"url"`
-	ExternalURL string            `json:"externalUrl,omitempty"`
-	APIURL      string            `json:"apiUrl,omitempty"`
-	Icon        string            `json:"icon,omitempty"`
-	Description string            `json:"description,omitempty"`
-	Integration string            `json:"integration"`
-	Config      map[string]string `json:"config,omitempty"`
-	Insecure    bool              `json:"insecure,omitempty"`
-	ShowWidget  bool              `json:"showWidget"`
-	NoMonitor   bool              `json:"noMonitor,omitempty"`
-	MonitorExt  bool              `json:"monitorExternal,omitempty"`
-	Grid        *store.GridPos    `json:"grid,omitempty"`
-	Hide        []string          `json:"hide,omitempty"`
-	AppAndroid  string            `json:"appAndroid,omitempty"`
-	AppIOS      string            `json:"appIos,omitempty"`
-}
-
-type exportData struct {
-	Version  int               `json:"version"`
-	Settings map[string]string `json:"settings"`
-	Groups   []exportGroup     `json:"groups"`
-	// Workflows by the names of their tiles (they get new numbers on restore).
-	Workflows []rule `json:"workflows,omitempty"`
-}
-
-type exportGroup struct {
-	Board      string       `json:"board,omitempty"`
-	Layout     string       `json:"layout,omitempty"`
-	Arrange    string       `json:"arrange,omitempty"`
-	Name       string       `json:"name"`
-	Visibility string       `json:"visibility,omitempty"`
-	Tiles      []exportTile `json:"tiles"`
-}
-
-// handleExport writes groups, tiles and settings. API keys are left out on purpose.
-// Only the user's own dashboards are in it, and the instance settings only for an admin.
-func (s *Server) handleExport(w http.ResponseWriter, r *http.Request) {
-	settings := publicSettings(s.settingsFor(uid(r)))
-	if !s.isAdmin(r) {
-		for k := range instanceSettings {
-			delete(settings, k)
-		}
-	}
-	delete(settings, settingsMoved)
-	groups, err := s.store.Groups()
-	if err != nil {
-		writeErr(w, 500, err)
-		return
-	}
-	tiles, _ := s.store.Tiles()
-	locked, _ := s.lockedGroups(r)
-	boards, _ := s.store.BoardsOf(uid(r))
-	boardNames := map[int64]string{}
-	for _, b := range boards {
-		boardNames[b.ID] = b.Name
-	}
-	data := exportData{Version: 1, Settings: settings}
-	for _, g := range groups {
-		// Locked groups stay out of the backup; protected ones are restored as hidden (no passwords in backups).
-		if _, own := boardNames[g.BoardID]; !own || locked[g.ID] {
-			continue
-		}
-		eg := exportGroup{Name: g.Name, Board: boardNames[g.BoardID], Layout: g.Layout, Arrange: g.Arrange, Tiles: []exportTile{}}
-		if g.Visibility != store.Visible {
-			eg.Visibility = store.Hidden
-		}
-		for _, t := range tiles {
-			if t.GroupID == g.ID {
-				eg.Tiles = append(eg.Tiles, exportTile{Name: t.Name, URL: t.URL, ExternalURL: t.ExternalURL, APIURL: t.APIURL, Icon: t.Icon,
-					Description: t.Description, Integration: t.Integration, Config: t.Config, Insecure: t.Insecure, ShowWidget: t.ShowWidget, NoMonitor: !t.Monitor, MonitorExt: t.MonitorExt, Grid: t.Grid, Hide: t.Hide, AppAndroid: t.AppAndroid, AppIOS: t.AppIOS})
-			}
-		}
-		data.Groups = append(data.Groups, eg)
-	}
-	data.Workflows = s.exportRules(uid(r))
-	w.Header().Set("Content-Disposition", `attachment; filename="heimdeck-backup.json"`)
-	writeJSON(w, data)
-}
-
-// handleImport adds the groups and tiles of a backup to the dashboard.
-func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
-	body, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, 5<<20))
-	if err != nil {
-		writeErr(w, 400, errors.New("ungültige Anfrage"))
-		return
-	}
-	if isHeimdallExport(body) {
-		s.importHeimdall(w, r, body)
-		return
-	}
-	var data exportData
-	if err := json.Unmarshal(body, &data); err != nil || data.Version != 1 {
-		writeErr(w, 400, errors.New("keine gültige Heimdeck-Sicherung oder Heimdall-Export"))
-		return
-	}
-	me := uid(r)
-	if len(data.Settings) > 0 {
-		admin := s.isAdmin(r)
-		for k := range data.Settings {
-			if !allowedSettings[k] || (instanceSettings[k] && !admin) {
-				delete(data.Settings, k)
-			}
-		}
-		// Addresses that do not check out are left out, the rest is restored.
-		if checkSettings(data.Settings) != nil {
-			for _, k := range []string{"ntfyUrl", "searchUrl", "searchEngine"} {
-				delete(data.Settings, k)
-			}
-			checkSettings(data.Settings)
-		}
-		logErr("import settings", s.saveSettings(me, admin, data.Settings))
-	}
-	count := 0
-	boards, _ := s.store.BoardsOf(me)
-	boardIDs := map[string]int64{}
-	for _, b := range boards {
-		boardIDs[b.Name] = b.ID
-	}
-	first, err := s.firstBoard(me)
-	if err != nil {
-		writeErr(w, 500, err)
-		return
-	}
-	for _, eg := range data.Groups {
-		boardID := boardIDs[eg.Board]
-		if boardID == 0 && eg.Board == "" {
-			boardID = first
-		}
-		if eg.Board != "" && boardID == 0 {
-			b := store.Board{OwnerID: me, Name: eg.Board}
-			if err := s.store.SaveBoard(&b); err == nil {
-				boardID = b.ID
-				boardIDs[eg.Board] = b.ID
-			}
-		}
-		g, err := s.store.CreateGroup(eg.Name, boardID)
-		if err != nil {
-			writeErr(w, 500, err)
-			return
-		}
-		// Older backups may say "columns"; that arrangement no longer exists and becomes rows.
-		if eg.Visibility == store.Hidden || tileLayouts[eg.Layout] || eg.Arrange == "free" {
-			if eg.Visibility == store.Hidden {
-				g.Visibility = store.Hidden
-			}
-			if tileLayouts[eg.Layout] {
-				g.Layout = eg.Layout
-			}
-			if eg.Arrange == "free" {
-				g.Arrange = "free"
-			}
-			logErr("import group", s.store.UpdateGroup(g))
-		}
-		for _, et := range eg.Tiles {
-			monitor := !et.NoMonitor
-			t, err := s.buildTile(tileInput{Tile: store.Tile{
-				GroupID: g.ID, Name: et.Name, URL: et.URL, ExternalURL: et.ExternalURL, APIURL: et.APIURL, Icon: et.Icon, Description: et.Description,
-				Integration: et.Integration, Config: et.Config, Insecure: et.Insecure, ShowWidget: et.ShowWidget, Grid: et.Grid, Hide: et.Hide,
-				MonitorExt: et.MonitorExt, AppAndroid: et.AppAndroid, AppIOS: et.AppIOS,
-			}, Monitor: &monitor}, me)
-			if err != nil {
-				continue
-			}
-			if s.store.SaveTile(&t) == nil {
-				count++
-			}
-		}
-	}
-	// Workflows after the tiles, so they find them by name.
-	workflows := s.importRules(r, data.Workflows)
-	slog.Debug("Sicherung importiert", "gruppen", len(data.Groups), "kacheln", count, "workflows", workflows)
-	writeJSON(w, map[string]any{"ok": true, "tiles": count, "workflows": workflows})
 }
 
 // importHeimdall adds the items of a Heimdall export to the open dashboard.

@@ -143,6 +143,7 @@ CREATE TABLE IF NOT EXISTS status_log (
 );
 CREATE INDEX IF NOT EXISTS status_log_ts ON status_log (ts);
 CREATE INDEX IF NOT EXISTS status_log_tile ON status_log (tile_id);
+CREATE INDEX IF NOT EXISTS status_log_down ON status_log (tile_id, kind, ts) WHERE online = 0;
 CREATE TABLE IF NOT EXISTS settings (
 	key TEXT PRIMARY KEY,
 	value TEXT NOT NULL
@@ -177,12 +178,12 @@ func (s *Store) ReplaceTileIcon(integration, old, icon string) error {
 }
 
 func Open(path string, box *secret.Box) (*Store, error) {
-	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)")
+	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(1)")
 	if err != nil {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema + uploadSchema + groupShareSchema + pointSchema); err != nil {
+	if _, err := db.Exec(schema + uploadSchema + groupShareSchema + pointSchema + lastIDSchema); err != nil {
 		return nil, err
 	}
 	// Columns added after the first release; "duplicate column" errors mean they already exist.
@@ -278,7 +279,7 @@ func (s *Store) HasUser() (bool, error) {
 
 // CreateUser adds an account; role is RoleAdmin or RoleUser.
 func (s *Store) CreateUser(username, hash, role string) (int64, error) {
-	res, err := s.db.Exec(`INSERT INTO users (username, password_hash, role, created) VALUES (?, ?, ?, ?)`, username, hash, role, time.Now().Unix())
+	res, err := s.db.Exec(`INSERT INTO users (id, username, password_hash, role, created) VALUES (`+nextID("users")+`, ?, ?, ?, ?)`, username, hash, role, time.Now().Unix())
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return 0, ErrNameTaken
@@ -409,7 +410,7 @@ func (s *Store) CreateGroup(name string, boardID int64) (Group, error) {
 	}
 	var pos int
 	s.db.QueryRow(`SELECT COALESCE(MAX(position)+1, 0) FROM groups`).Scan(&pos)
-	res, err := s.db.Exec(`INSERT INTO groups (board_id, name, position) VALUES (?, ?, ?)`, boardID, name, pos)
+	res, err := s.db.Exec(`INSERT INTO groups (id, board_id, name, position) VALUES (`+nextID("groups")+`, ?, ?, ?)`, boardID, name, pos)
 	if err != nil {
 		return Group{}, err
 	}
@@ -481,7 +482,7 @@ func (s *Store) Board(id int64) (Board, error) {
 func (s *Store) SaveBoard(b *Board) error {
 	if b.ID == 0 {
 		s.db.QueryRow(`SELECT COALESCE(MAX(position)+1, 0) FROM boards WHERE owner_id = ?`, b.OwnerID).Scan(&b.Position)
-		res, err := s.db.Exec(`INSERT INTO boards (owner_id, name, icon, background, theme, position) VALUES (?, ?, ?, ?, ?, ?)`, b.OwnerID, b.Name, b.Icon, b.Background, b.Theme, b.Position)
+		res, err := s.db.Exec(`INSERT INTO boards (id, owner_id, name, icon, background, theme, position) VALUES (`+nextID("boards")+`, ?, ?, ?, ?, ?, ?)`, b.OwnerID, b.Name, b.Icon, b.Background, b.Theme, b.Position)
 		if err != nil {
 			return err
 		}
@@ -611,8 +612,8 @@ func (s *Store) SaveTile(t *Tile) error {
 			t.Grid = nil
 		}
 		s.db.QueryRow(`SELECT COALESCE(MAX(position)+1, 0) FROM tiles WHERE group_id = ?`, t.GroupID).Scan(&t.Position)
-		res, err := s.db.Exec(`INSERT INTO tiles (group_id, name, url, external_url, api_url, icon, description, integration, config, secrets, insecure, show_widget, monitor, monitor_ext, position, grid_x, grid_y, grid_w, grid_h, hide, app_android, app_ios)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		res, err := s.db.Exec(`INSERT INTO tiles (id, group_id, name, url, external_url, api_url, icon, description, integration, config, secrets, insecure, show_widget, monitor, monitor_ext, position, grid_x, grid_y, grid_w, grid_h, hide, app_android, app_ios)
+			VALUES (`+nextID("tiles")+`, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			t.GroupID, t.Name, t.URL, t.ExternalURL, t.APIURL, t.Icon, t.Description, t.Integration, string(cfg), sec, t.Insecure, t.ShowWidget, t.Monitor, t.MonitorExt, t.Position,
 			p.X, p.Y, p.W, p.H, string(hide), t.AppAndroid, t.AppIOS)
 		if err != nil {

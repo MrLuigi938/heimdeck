@@ -146,6 +146,8 @@ func (w *wfRun) placeholder(p string) (string, bool) {
 		switch {
 		case !checked:
 			return "?", true
+		case st.Online && st.Ext != nil && !st.Ext.Online:
+			return i18n.T(lang, "erreichbar, aber nicht über die öffentliche Adresse"), true
 		case st.Online:
 			return i18n.T(lang, "erreichbar"), true
 		}
@@ -218,7 +220,7 @@ func (w *wfRun) widgetOf(t store.Tile) *integrations.Widget {
 	}
 	var out *integrations.Widget
 	if t.ShowWidget {
-		wd, pending, err := w.s.widget(t, w.lang, 8*time.Second)
+		wd, pending, err := w.s.widgetRecent(t, w.lang, 8*time.Second)
 		if !pending && err == nil && wd != nil {
 			out = hideParts(wd, t.Hide, w.lang)
 		}

@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS points (
 	ts INTEGER NOT NULL,
 	value REAL NOT NULL
 );
-CREATE INDEX IF NOT EXISTS points_tile ON points (tile_id, name, ts);`
+CREATE INDEX IF NOT EXISTS points_tile ON points (tile_id, name, ts);
+CREATE INDEX IF NOT EXISTS points_time ON points (tile_id, ts);`
 
 // Point is one value of a series at a time (milliseconds).
 type Point struct {
@@ -57,11 +58,6 @@ func (s *Store) AddPoints(tileID int64, pts []Point) error {
 			return err
 		}
 	}
-	// The oldest go when a tile has too many.
-	if _, err := tx.Exec(`DELETE FROM points WHERE tile_id = ? AND rowid IN (
-		SELECT rowid FROM points WHERE tile_id = ? ORDER BY ts DESC LIMIT -1 OFFSET ?)`, tileID, tileID, PointsMaxRows); err != nil {
-		return err
-	}
 	return tx.Commit()
 }
 
@@ -103,13 +99,40 @@ func (s *Store) LatestPoints(tileID int64) ([]Point, error) {
 	return out, rows.Err()
 }
 
-// PrunePoints drops values older than a time and those of deleted tiles.
+// PrunePoints drops values older than a time, those of deleted tiles and the
+// oldest of a tile that has too many. It runs once an hour: checking the limit
+// with every new value meant sorting all values of the tile each time.
 func (s *Store) PrunePoints(before time.Time) error {
 	if _, err := s.db.Exec(`DELETE FROM points WHERE ts < ?`, before.UnixMilli()); err != nil {
 		return err
 	}
-	_, err := s.db.Exec(`DELETE FROM points WHERE tile_id NOT IN (SELECT id FROM tiles)`)
-	return err
+	if _, err := s.db.Exec(`DELETE FROM points WHERE tile_id NOT IN (SELECT id FROM tiles)`); err != nil {
+		return err
+	}
+	rows, err := s.db.Query(`SELECT tile_id FROM points GROUP BY tile_id HAVING COUNT(*) > ?`, PointsMaxRows)
+	if err != nil {
+		return err
+	}
+	var full []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		full = append(full, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range full {
+		if _, err := s.db.Exec(`DELETE FROM points WHERE rowid IN (
+			SELECT rowid FROM points WHERE tile_id = ? ORDER BY ts DESC LIMIT -1 OFFSET ?)`, id, PointsMaxRows); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // SeriesNames lists the series a tile has values of since a time.

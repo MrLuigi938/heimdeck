@@ -206,8 +206,9 @@ func recoveredMsg(lang string, t store.Tile, kind string, d time.Duration) notif
 		Body:  i18n.T(lang, "Ausfall nach %d Min. behoben", mins)}
 }
 
-// send delivers the messages to all channels the user set up.
-func (s *Server) send(user int64, settings map[string]string, msgs []notification) {
+// send delivers the messages to all channels the user set up and says whether
+// each of them reached at least one.
+func (s *Server) send(user int64, settings map[string]string, msgs []notification) (all bool) {
 	defer logging.Recover("Benachrichtigung")
 	lang := i18n.Normalize(settings["language"])
 	// With notifyAI the AI looks at the dashboard for a likely cause.
@@ -225,6 +226,7 @@ func (s *Server) send(user int64, settings map[string]string, msgs []notificatio
 	sec := s.notifySecrets(user)
 	ctx, cancel := context.WithTimeout(s.notifyContext(user), 20*time.Second)
 	defer cancel()
+	all = true
 	for _, m := range msgs {
 		var sent []string
 		deliver := func(channel string, err error) {
@@ -245,9 +247,11 @@ func (s *Server) send(user int64, settings map[string]string, msgs []notificatio
 		if len(sent) > 0 {
 			slog.Info("Benachrichtigung gesendet", "titel", m.Title, "kanäle", strings.Join(sent, ","))
 		} else {
+			all = false
 			slog.Debug("Benachrichtigung nicht gesendet – kein Kanal eingerichtet oder alle fehlgeschlagen", "titel", m.Title)
 		}
 	}
+	return all
 }
 
 // telegramAPI is the Bot API; a variable so tests can point it elsewhere.

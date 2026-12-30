@@ -25,7 +25,7 @@ const (
 	dashTileChars  = 700
 	dashTotalChars = 16000
 	dashItems      = 5
-	dashWait       = 4 * time.Second
+	dashWait       = 6 * time.Second
 )
 
 // aiGroup is a group as the AI gets to know it.
@@ -90,6 +90,16 @@ func (s *Server) dashboardContext(r *http.Request) (string, int) {
 	if len(shown) == 0 && len(notes) == 0 {
 		return "", 0
 	}
+	// All outages first: the text below is cut off on a large dashboard.
+	var down []string
+	s.mu.Lock()
+	for _, t := range shown {
+		st, checked := s.latest[t.ID]
+		if note := offlineNote(st, checked); note != "" && len(down) < 40 {
+			down = append(down, "- "+clip(t.Name, 60)+" – "+note)
+		}
+	}
+	s.mu.Unlock()
 	if len(shown) > dashMaxTiles {
 		shown = shown[:dashMaxTiles]
 	}
@@ -111,6 +121,9 @@ func (s *Server) dashboardContext(r *http.Request) (string, int) {
 	var b strings.Builder
 	lastGroup := int64(-1)
 	n := len(notes)
+	if len(down) > 0 {
+		b.WriteString("## not reachable right now\n" + strings.Join(down, "\n") + "\n\n")
+	}
 	if n > 0 {
 		b.WriteString("## page · notes and countdowns\n" + strings.Join(notes, "\n") + "\n")
 	}
@@ -130,6 +143,19 @@ func (s *Server) dashboardContext(r *http.Request) (string, int) {
 	return strings.TrimSpace(b.String()), n
 }
 
+// offlineNote says what is not reachable; "" when all is well or not checked.
+func offlineNote(st TileStatus, checked bool) string {
+	switch {
+	case !checked:
+		return ""
+	case !st.Online:
+		return "OFFLINE (not reachable)"
+	case st.Ext != nil && !st.Ext.Online:
+		return "online at home, but its PUBLIC ADDRESS is OFFLINE"
+	}
+	return ""
+}
+
 // tileSummary is one tile as a few lines of text.
 func (s *Server) tileSummary(t store.Tile, lang string, own bool) string {
 	return s.tileDetail(t, lang, dashItems, dashTileChars, own)
@@ -145,12 +171,10 @@ func (s *Server) tileDetail(t store.Tile, lang string, items, chars int, own boo
 	s.mu.Lock()
 	st, checked := s.latest[t.ID]
 	s.mu.Unlock()
-	if checked {
-		if st.Online {
-			b.WriteString(" – online")
-		} else {
-			b.WriteString(" – OFFLINE (not reachable)")
-		}
+	if note := offlineNote(st, checked); note != "" {
+		b.WriteString(" – " + note)
+	} else if checked {
+		b.WriteString(" – online")
 	}
 	b.WriteString("\n")
 	integ, ok := integrations.Get(t.Integration)
@@ -161,7 +185,14 @@ func (s *Server) tileDetail(t store.Tile, lang string, items, chars int, own boo
 	if t.ID < 0 {
 		wait = 3 * dashWait // a block's data is not kept fresh in the background, so it may have to be fetched
 	}
-	w, pending, err := s.widget(t, lang, wait)
+	w, pending, err := s.widgetRecent(t, lang, wait)
+	if pending {
+		// Too slow just now: the last values are better than none, with their age.
+		if old, at := s.lastWidget(t, lang); old != nil {
+			w, pending = old, false
+			b.WriteString("  (no answer right now, values as of " + at.Format("2 Jan 15:04") + ")\n")
+		}
+	}
 	switch {
 	case pending:
 		b.WriteString("  (live data still loading)\n")

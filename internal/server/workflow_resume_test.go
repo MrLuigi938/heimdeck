@@ -78,7 +78,8 @@ func TestRunsSurviveRestart(t *testing.T) {
 	app.resumeRuns(context.Background())
 	waitFor("the run did not go on", func() bool { return len(app.ruleLog(user)) == 1 })
 	e := app.ruleLog(user)[0]
-	if !e.OK || !strings.Contains(e.Result, "Message") || !strings.Contains(e.Result, "waited") || app.hasRunRecord(user, id) {
+	// (No channel is set up in this test, which the log says.)
+	if !strings.Contains(e.Result, "Message") || !strings.Contains(e.Result, "waited") || app.hasRunRecord(user, id) {
 		t.Fatalf("after the restart: %+v", e)
 	}
 

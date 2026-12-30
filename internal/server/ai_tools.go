@@ -183,8 +183,8 @@ func (tr *toolRun) listTiles() string {
 		tr.s.mu.Lock()
 		st, checked := tr.s.latest[t.ID]
 		tr.s.mu.Unlock()
-		if checked && !st.Online {
-			b.WriteString(" – OFFLINE")
+		if note := offlineNote(st, checked); note != "" {
+			b.WriteString(" – " + note)
 		}
 		b.WriteString("\n")
 	}
@@ -228,7 +228,7 @@ func (tr *toolRun) readTile(name string) string {
 		if !tr.canAct(t) {
 			continue
 		}
-		w, pending, err := tr.s.widget(t, tr.lang, toolWait)
+		w, pending, err := tr.s.widgetRecent(t, tr.lang, toolWait)
 		if pending || err != nil || w == nil {
 			continue
 		}

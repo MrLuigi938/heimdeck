@@ -77,7 +77,7 @@ func (s *Server) recordHistory(ctx context.Context) {
 func (s *Server) recordTile(t store.Tile, keys []string) {
 	// German labels: the keys are the German source texts. The value of now,
 	// not the one the cache kept from the last round.
-	w, pending, err := s.widgetWait(t, i18n.DE, 20*time.Second, true)
+	w, pending, err := s.widgetWait(t, i18n.DE, 20*time.Second, 0)
 	if err != nil || pending || w == nil || len(keys) == 0 {
 		return
 	}

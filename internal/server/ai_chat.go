@@ -186,7 +186,7 @@ const aiToolPrompt = "\n\nYou can look at the user's Heimdeck dashboard with too
 
 // dashboardPrompt hands the model the whole dashboard (📋 without tools).
 func dashboardPrompt(dash string) string {
-	return "\n\nThe user's Heimdeck dashboard right now (their tiles by dashboard and group, with live data; " +
+	return "\n\nThe user's Heimdeck dashboard right now (their tiles by dashboard and group and the info blocks on the page, with live data; " +
 		"\"OFFLINE\" means the service did not answer the last check). Use it to answer questions about their services, " +
 		"name the tile you take something from, and say so when something is not on the dashboard:\n" + dash + "\n\n"
 }

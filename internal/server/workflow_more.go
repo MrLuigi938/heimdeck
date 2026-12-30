@@ -27,7 +27,7 @@ func (s *Server) itemHolds(user int64, key, wfKey string, tr ruleTrigger, lang s
 	if err != nil || !s.ruleTileOK(user, t.ID) {
 		return false, "", false
 	}
-	w, pending, err := s.widget(t, lang, 8*time.Second)
+	w, pending, err := s.widgetRecent(t, lang, 8*time.Second)
 	if pending || err != nil || w == nil {
 		return false, "", false
 	}

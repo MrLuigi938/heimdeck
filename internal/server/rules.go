@@ -605,7 +605,7 @@ func (s *Server) valueHolds(user, tile int64, stat, op, limit, lang string) (hol
 	if err != nil || !s.ruleTileOK(user, tile) {
 		return
 	}
-	w, pending, err := s.widget(t, lang, 8*time.Second)
+	w, pending, err := s.widgetRecent(t, lang, 8*time.Second)
 	if pending || err != nil || w == nil {
 		return
 	}
@@ -912,9 +912,15 @@ func (w *wfRun) flush() {
 	if len(groups) == 0 && len(problems) > 0 {
 		groups = append(groups, &group{})
 	}
+	undelivered := false
 	for _, g := range groups {
 		body := strings.Join(append(append([]string{w.why}, g.lines...), problems...), "\n\n")
-		w.s.send(w.user, w.s.notifyPrefs(w.user).settings, []notification{{Rule: true, Title: w.r.Name, Body: body, Only: g.channels}})
+		if !w.s.send(w.user, w.s.notifyPrefs(w.user).settings, []notification{{Rule: true, Title: w.r.Name, Body: body, Only: g.channels}}) {
+			undelivered = true
+		}
+	}
+	if undelivered {
+		w.fail(i18n.T(w.lang, "Nachricht nicht zugestellt – kein Kanal eingerichtet oder nicht erreichbar"))
 	}
 }
 

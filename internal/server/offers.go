@@ -151,7 +151,7 @@ func sameButton(saved, current, tile string) bool {
 // currentButton finds the button on the tile as it is now (values hidden by
 // the owner stay hidden) and returns its label as the editors show it.
 func (s *Server) currentButton(t store.Tile, lang, action string, params map[string]string) (string, bool) {
-	w, pending, err := s.widget(t, lang, 6*time.Second)
+	w, pending, err := s.widgetRecent(t, lang, 6*time.Second)
 	if pending || err != nil || w == nil {
 		return "", false
 	}

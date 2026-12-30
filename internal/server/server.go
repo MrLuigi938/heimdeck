@@ -212,7 +212,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("/api/", s.auth.Require(api))
 
 	mux.Handle("/", s.spa())
-	return logRequests(securityHeaders(withLang(requireJSON(mux))))
+	return logRequests(securityHeaders(compressJSON(withLang(requireJSON(mux)))))
 }
 
 // spa serves the built frontend and falls back to index.html for client routes.
@@ -225,12 +225,18 @@ const appCSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-
 
 func (s *Server) spa() http.Handler {
 	files := http.FileServerFS(s.web)
+	packed := &gzipAssets{files: s.web}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(r.URL.Path, "/")
 		if p != "" {
 			if _, err := fs.Stat(s.web, p); err == nil {
 				if strings.HasPrefix(p, "assets/") {
 					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+				} else if strings.HasPrefix(p, "backgrounds/") {
+					w.Header().Set("Cache-Control", "public, max-age=604800")
+				}
+				if p != "index.html" && packed.serve(w, r, p) {
+					return
 				}
 				files.ServeHTTP(w, r)
 				return
@@ -238,6 +244,9 @@ func (s *Server) spa() http.Handler {
 		}
 		w.Header().Set("Cache-Control", "no-cache")
 		w.Header().Set("Content-Security-Policy", appCSP)
+		if packed.serve(w, r, "index.html") {
+			return
+		}
 		http.ServeFileFS(w, r, s.web, "index.html")
 	})
 }

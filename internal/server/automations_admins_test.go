@@ -71,7 +71,7 @@ func TestAutomationsForAdminsOnly(t *testing.T) {
 	if code, _ := anna.call("GET", "/api/rules", nil); code != 200 {
 		t.Fatal("anna's automations did not come back")
 	}
-	if e := app.runRule(t.Context(), annaID, r[0], "", runByHand); !e.OK {
+	if e := app.runRule(t.Context(), annaID, r[0], "", runByHand); strings.Contains(e.Result, "nur für Admins") {
 		t.Fatalf("anna's workflow after switching back: %+v", e)
 	}
 }
