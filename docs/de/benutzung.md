@@ -145,7 +145,7 @@ Als „zuhause“ gilt, wenn das Dashboard über eine private IP (`192.168.…`,
 ![Suche mit Treffern aus Jellyfin und Jellyseerr](../images/search.webp)
 <sub>Demo-Daten, Oberfläche auf Englisch</sub>
 
-Taste `/` drücken (oder ins Suchfeld klicken). Eine Suche umfasst deine Kacheln und jeden verbundenen Dienst mit Suchfunktion – Medienbibliotheken, Anfragen, Dokumente, Fotos und Personen, Spiele, Hörbücher, Comics, Dateien, Smart-Home-Geräte, Netzwerk-Clients, DNS-Abfragen und mehr, mit Covern und Vorschaubildern. Eine eingefügte Video-URL lässt sich direkt an Tubesy schicken.
+Taste `/` drücken (oder ins Suchfeld klicken). Eine Suche umfasst alle deine Dashboards (ohne ausgeblendete Gruppen): deine Kacheln und jeden verbundenen Dienst mit Suchfunktion – Medienbibliotheken, Anfragen, Dokumente, Fotos und Personen, Spiele, Hörbücher, Comics, Dateien, Smart-Home-Geräte, Netzwerk-Clients, DNS-Abfragen und mehr, mit Covern und Vorschaubildern. Eine eingefügte Video-URL lässt sich direkt an Tubesy schicken.
 
 *Einstellungen → Suche → Darstellung der Ergebnisse* bietet drei Ansichten:
 
@@ -220,20 +220,31 @@ Gemeldet wird, wenn ein Dienst die eingestellte Zeit (Standard 2 Minuten) nicht 
 *Einstellungen → Automationen*: Workflows der Form „Wenn …, nur wenn …, dann …“. Heimdeck prüft sie jede halbe Minute und führt sie mit den Rechten deines Kontos aus. Die KI kann einen aus einem Satz entwerfen – gespeichert und ausgeführt wird nur, was du selbst speicherst.
 
 **Wenn** – bis zu 5 Auslöser, verbunden mit **oder** (einer reicht) oder **und** (einer tritt ein, während die anderen auch zutreffen; ein Tipp auf das Wort dazwischen wechselt):
-- eine Uhrzeit (mit Wochentagen) · ein Dienst antwortet einige Minuten nicht · ein Dienst ist wieder erreichbar
-- ein Wert einer Kachel über- oder unterschreitet eine Grenze, wahlweise **seit einigen Minuten** – *NAS · Belegt über 90 % seit 10 Min.* (Größen wie GB und TB werden umgerechnet)
+- eine Uhrzeit (mit Wochentagen) · **immer wieder** alle 5 Minuten bis 12 Stunden · ein **Datum**, auch jedes Jahr · **Sonnenauf- oder -untergang**, auch einige Minuten davor oder danach (der Ort kommt aus einer Wetter-Kachel oder einem Wetter-Block)
+- ein Dienst antwortet einige Minuten nicht · ein Dienst ist wieder erreichbar – beides auch für die **öffentliche Adresse**
+- ein Wert **steigt oder fällt schnell** (*Temperatur steigt um 5 in 1 Stunde*) oder **erreicht bald eine Grenze** (*Platte steigt auf 95 % in den nächsten 14 Tagen*). Heimdeck zeichnet den Wert dafür selbst auf; die erste Aussage gibt es, wenn der Zeitraum einmal voll ist, bei der Vorhersage nach einem Tag.
+- **ein anderes Programm ruft** – siehe [Externe Programme](externe-programme.md)
+- ein Wert einer Kachel oder ein Merker **ist**, **ist nicht** oder **enthält** einen Text (*Fenster ist offen*), **ändert sich**, oder über- oder unterschreitet eine Grenze, wahlweise **seit einigen Minuten** – *NAS · Belegt über 90 % seit 10 Min.* (Größen wie GB und TB werden umgerechnet)
 - **in der Liste einer Kachel steht etwas Neues oder ist etwas weg** – eine neue Anfrage in Jellyseerr, ein Download verlässt die Warteschlange (fertig); wahlweise nur Einträge mit einem Text
 - eine Kamera meldet ein Ereignis · an eine Webhook-Kachel kommt eine Meldung · der **KI-Wächter** bemerkt etwas (siehe unten) · *ich starte sie* – eine Szene
 
-**Nur wenn** (optional, alle müssen gelten): ein Wert einer anderen Kachel oder ob ein Dienst antwortet; dazu ein Zeitfenster (auch über Mitternacht) und Wochentage.
+**Nur wenn** (optional): ein Wert einer Kachel oder ein Merker, ob ein Dienst antwortet, die Uhrzeit, ob es hell oder dunkel ist – verbunden mit **und** (alle müssen gelten) oder **oder** (eine reicht); dazu ein Zeitfenster (auch über Mitternacht) und Wochentage.
 
 **Dann**, der Reihe nach (bis zu 20 Schritte):
-- **Nachricht schicken** – an alle Kanäle oder nur an einzelne (Telegram, Discord, ntfy), wahlweise mit dem Lagebericht der KI, ihrem **Wochenrückblick** oder dem aktuellen Bild einer Kamera
+- **Nachricht schicken** – an alle Kanäle oder nur an einzelne (Telegram, Discord, ntfy, Browser), wahlweise mit dem Lagebericht der KI, ihrem **Wochenrückblick** oder dem aktuellen Bild einer Kamera
 - **Knopf einer Kachel drücken** – den der Kachel (Downloads pausieren) oder den eines Eintrags (ein Schalter wie *Gartenlicht*)
-- **Adresse aufrufen** – GET, POST oder PUT an eine URL, z. B. einen Webhook von Home Assistant oder ein eigenes Skript; Konten, die nur öffentliche Adressen erreichen, erreichen auch hier nur das Internet
+- **Adresse aufrufen** – GET, POST, PUT, PATCH oder DELETE an eine URL, z. B. Home Assistant oder ein eigenes Skript, mit eigenen Kopfzeilen (für Zugangsschlüssel). Die Antwort, oder ein Wert daraus, ist das **Ergebnis**; Konten, die nur öffentliche Adressen erreichen, erreichen auch hier nur das Internet
 - **Szene starten** · **warten** (1 Minute bis 24 Stunden) · **Wenn … dann … sonst**
+- **Warten, bis etwas so ist** – mit einer Höchstdauer, z. B. bis die Downloads fertig sind
+- **In Telegram fragen** – mit 1 bis 4 eigenen Antworten als Knöpfen; die Antwort ist das Ergebnis
+- **Die KI einen Text schreiben lassen** – aus deiner Anweisung und den Bausteinen darin, auf Wunsch mit Blick aufs ganze Dashboard; der Text ist das Ergebnis
+- **Einen Merker setzen** oder hoch- und herunterzählen
 
-**Bausteine** setzen aktuelle Werte in eine Nachricht (und in den Inhalt eines Adress-Aufrufs): `{Jellyfin · Liste}` (was die Liste der Kachel zeigt, z. B. was gerade läuft), `{NAS · CPU-Temperatur}` (ein Wert nach seiner Bezeichnung), `{NAS · Status}` (erreichbar oder nicht), `{Eintrag}` (der neue oder fertige Eintrag bzw. die Webhook-Meldung), `{Grund}`, `{Uhrzeit}`, `{Datum}`. *＋ Baustein einfügen* unter der Nachricht bietet sie mit ihren aktuellen Werten an; beim Speichern wird geprüft, ob es sie gibt.
+**Ergebnis und Fehler**: Was eine Frage, die KI oder eine Adresse gebracht hat, steht in den Schritten danach im Baustein `{Ergebnis}`, und *Wenn … dann* kann es prüfen (*das Ergebnis ist „Ja“*). Knöpfe, Adressen und KI-Texte versuchen es auf Wunsch bis zu fünfmal neu; danach geht es weiter oder der Workflow endet. Einen Ersatzweg baust du mit *Wenn der letzte Schritt fehlgeschlagen ist, dann …*.
+
+**Merker** sind eigene Werte wie *Urlaub = an* oder *Waschgänge = 3*. Workflows setzen und prüfen sie, `{Merker · Urlaub}` zeigt sie in Texten, und andere Programme können sie ändern. Unter der Liste der Workflows siehst und änderst du sie von Hand. Ändert sich ein Merker, schauen die Workflows sofort nach.
+
+**Bausteine** setzen aktuelle Werte in eine Nachricht (und in den Inhalt eines Adress-Aufrufs): `{Jellyfin · Liste}` (was die Liste der Kachel zeigt, z. B. was gerade läuft), `{NAS · CPU-Temperatur}` (ein Wert nach seiner Bezeichnung), `{NAS · Status}` (erreichbar oder nicht), `{Eintrag}` (der neue oder fertige Eintrag bzw. die Webhook-Meldung), `{Ergebnis}`, `{Grund}`, `{Uhrzeit}`, `{Datum}`. *＋ Baustein einfügen* unter der Nachricht bietet sie mit ihren aktuellen Werten an; beim Speichern wird geprüft, ob es sie gibt.
 
 **Bearbeiten**
 - **Einfach** zeigt den Workflow als Satz aus farbigen Chips – antippen zum Bearbeiten. **Erweitert** ist eine Leinwand: Hintergrund ziehen zum Verschieben, Mausrad zum Zoomen, Bausteine frei platzieren; einen Baustein aus der Leiste (oder einen des Workflows) auf ein ＋ ziehen, um ihn dort einzufügen; Rückgängig und Wiederholen, eine Mini-Karte, *Aufräumen* ordnet alles neu. *als Liste* zeigt die klassischen Blöcke. *⤢ Vollbild* gibt dem Editor die ganze Seite, mit Einstellungen und Live-Vorschau neben der Leinwand.
@@ -242,7 +253,7 @@ Gemeldet wird, wenn ein Dienst die eingestellte Zeit (Standard 2 Minuten) nicht 
 
 ![Die Workflow-Liste mit den Vorlagen](../images/workflow-templates.webp)
 
-**Vorlagen, Kopien und Teilen**: *Aus Vorlage* startet mit einem fertigen Workflow (Download fertig, Neue Anfrage, Dienst ausgefallen, Speicher fast voll, Wer streamt gerade?, Morgenbericht, Wochenrückblick, Filmabend), die passenden Kacheln sind wenn möglich schon gewählt. *Kopieren* macht aus einem einen neuen. *Teilen* lädt einen als Datei herunter; *Importieren* übernimmt so eine Datei – auch auf einem anderen Heimdeck: Die Kacheln werden über ihren Namen gefunden, was fehlt, fragt der Editor ab. Workflows sind auch Teil von *Einstellungen → Konto und Sicherung → Exportieren*.
+**Vorlagen, Kopien und Teilen**: *Aus Vorlage* startet mit einem fertigen Workflow (Download fertig, Neue Anfrage, Dienst ausgefallen, Speicher fast voll, Wer streamt gerade?, Morgenbericht, Wochenrückblick, Licht bei Sonnenuntergang, Fenster steht offen, Speicher wird knapp, Von außen nicht erreichbar, Erst fragen, Urlaub, Meldung von einem anderen Programm, Filmabend), die passenden Kacheln sind wenn möglich schon gewählt. *Kopieren* macht aus einem einen neuen. *Teilen* lädt einen als Datei herunter; *Importieren* übernimmt so eine Datei – auch auf einem anderen Heimdeck: Die Kacheln werden über ihren Namen gefunden, was fehlt, fragt der Editor ab. Workflows sind auch Teil von *Einstellungen → Konto und Sicherung → Exportieren*.
 
 **KI-Wächter** (wenn ein Admin der KI die Daten des Dashboards erlaubt hat): Alle 15 Minuten bis einmal am Tag schaut die KI mit einer Anweisung in deinen Worten aufs Dashboard („Melde dich, wenn etwas ungewöhnlich ist“) und startet den Workflow, wenn sie zutrifft – ihre Begründung steht in der Nachricht. So ein Workflow schickt nur Nachrichten: Was auf dem Dashboard steht (Download-Namen, Feed-Titel), kommt von außen und darf die KI nicht zum Drücken von Knöpfen bringen. Bei Cloud-Anbietern kostet jeder Blick.
 
@@ -253,7 +264,7 @@ Gemeldet wird, wenn ein Dienst die eingestellte Zeit (Standard 2 Minuten) nicht 
 - **Warten übersteht einen Neustart**: Ein Workflow, der wartet (Warten, Frage in Telegram), merkt sich, wo er steht, und läuft weiter, wenn Heimdeck wieder startet; Nachrichten vor einer Wartezeit gehen sofort raus. Ein inzwischen geänderter oder gelöschter Workflow wird nicht fortgesetzt.
 - **In Telegram**: `/workflow Satz` lässt die KI einen Workflow entwerfen und zeigt ihn mit Probelauf – gespeichert wird erst auf Tipp; `/automationen` listet deine zum Ein- und Ausschalten oder Ändern mit einem Satz. In einer Gruppe nur für deren Admins.
 - **Rechte**: Ein Workflow sieht nur Kacheln, die du siehst (keine gesperrten oder versteckten Gruppen, keine auf einer Kachel versteckten Werte), und drückt nur Knöpfe, die du benutzen darfst – geprüft bei jedem Lauf. Admins können Automationen auf Admins beschränken (*Automationen nur für Admins*); die Workflows anderer Konten bleiben dann gespeichert, laufen aber nicht.
-- Das **Protokoll** unter der Liste zeigt, was wann und warum lief; Läufe mit einem Problem sind mit *⚠ Fehler* markiert.
+- Das **Protokoll** unter der Liste zeigt, was wann und warum lief; Läufe mit einem Problem sind mit *Fehler* markiert. *Schritte* klappt jeden Schritt mit seiner Uhrzeit auf; oben wählst du das Protokoll eines einzelnen Workflows.
 
 Es gilt die Uhrzeit des Servers (Docker: `TZ` setzen).
 

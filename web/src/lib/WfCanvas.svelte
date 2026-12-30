@@ -426,6 +426,7 @@
     { kind: 'wait', icon: 'sanduhr', label: t('Warten'), tone: 'neutral' },
     { kind: 'until', icon: 'sanduhr', label: t('Warten, bis'), tone: 'neutral' },
     { kind: 'ask', icon: 'frage', label: t('Frage'), tone: 'act' },
+    ...(ai?.dashboard ? [{ kind: 'ai', icon: 'stift', label: t('KI-Text'), tone: 'act' }] : []),
     { kind: 'flag', icon: 'flagge', label: t('Merker'), tone: 'act' },
     { kind: 'if', icon: 'zweig', label: t('Wenn … sonst'), tone: 'cond' },
   ];

@@ -94,6 +94,7 @@ Dann `http://<server>:3000` öffnen, Benutzer anlegen und auf 🐳 klicken, um d
 |---|---|
 | [Installation](docs/de/installation.md) | Docker Compose, Debian/Ubuntu, Proxmox-LXC, Programmdatei, Aktualisieren, Einstellungen, Reverse Proxy |
 | [Benutzung](docs/de/benutzung.md) | Umstieg von Heimdall, zuhause/unterwegs, Benachrichtigungen, Docker-Labels, Icons, Sicherung, Fehlersuche, Tastenkürzel, Tipps |
+| [Externe Programme anbinden](docs/de/externe-programme.md) | Home Assistant, n8n, Node-RED, Grafana, Handy und Skripte: Zugangsschlüssel, Schnittstelle, fertige Beispiele |
 | [Unterstützte Dienste](docs/de/dienste.md) | Alle Integrationen, Proxmox verbinden, Docker-Kachel, Kachel „Eigene API“ |
 | [Entwicklung](docs/de/entwicklung.md) | Selbst bauen, eigene Integration hinzufügen |
 

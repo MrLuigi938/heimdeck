@@ -14,4 +14,8 @@
   <option value="has">{t('enthält')}</option>
   {#if change}<option value="change">{t('ändert sich')}</option>{/if}
 </select>
-{#if op !== 'change'}<input bind:value class:wf-num={op === '>' || op === '<'} maxlength="200" placeholder={op === '>' || op === '<' ? placeholder : t('z. B. offen')} aria-label={op === '>' || op === '<' ? t('Grenze') : t('Text zum Vergleichen')} />{/if}
+{#if op !== 'change'}<input bind:value class:wf-num={op === '>' || op === '<'} class:word={op !== '>' && op !== '<'} maxlength="200" placeholder={op === '>' || op === '<' ? placeholder : t('z. B. offen')} aria-label={op === '>' || op === '<' ? t('Grenze') : t('Text zum Vergleichen')} />{/if}
+
+<style>
+  .word { flex: 1 1 110px; width: auto; min-width: 0; }
+</style>

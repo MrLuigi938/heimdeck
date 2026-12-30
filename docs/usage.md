@@ -144,7 +144,7 @@ Each tile can have a second, public address. If you open the dashboard via a loc
 ![Search with results from Jellyfin and Jellyseerr](images/search.webp)
 <sub>Demo data</sub>
 
-Press `/` anywhere (or click the search box). One search covers your tiles and every connected service that supports search – media libraries, requests, documents, photos and people, games, audiobooks, comics, files, smart-home devices, network clients, DNS queries and more, with covers and thumbnails. Paste a video URL to send it straight to Tubesy.
+Press `/` anywhere (or click the search box). One search covers all your dashboards (without hidden groups): your tiles and every connected service that supports search – media libraries, requests, documents, photos and people, games, audiobooks, comics, files, smart-home devices, network clients, DNS queries and more, with covers and thumbnails. Paste a video URL to send it straight to Tubesy.
 
 *Settings → Search → How results are shown* offers three views:
 
@@ -219,20 +219,31 @@ You get a message when a service hasn't answered for the configured time (defaul
 *Settings → Automations*: workflows of the form “when …, only if …, then …”. Heimdeck checks them every half minute and runs them with the rights of your account. The AI can draft one from a sentence – only what you save yourself is saved and run.
 
 **When** – up to 5 triggers, joined by **or** (any one is enough) or **and** (one happens while the others hold too; tap the word between them to switch):
-- a time (with days of the week) · a service stops answering for some minutes · a service is reachable again
-- a value of a tile goes above or below a limit, optionally **for some minutes** – *NAS · Used above 90 % for 10 min* (sizes like GB and TB are converted)
+- a time (with days of the week) · **again and again**, every 5 minutes to 12 hours · a **date**, also every year · **sunrise or sunset**, also some minutes before or after (the place comes from a weather tile or block)
+- a service stops answering for some minutes · a service is reachable again – both also for the **public address**
+- a value **rises or falls quickly** (*temperature rises by 5 within 1 hour*) or **will soon reach a limit** (*disk rises to 95 % within the next 14 days*). Heimdeck records the value for this itself; the first answer comes once the period has passed, for the forecast after one day.
+- **another program calls** – see [Connecting other programs](connect.md)
+- a value of a tile or a flag **is**, **is not** or **contains** a text (*window is open*), **changes**, or goes above or below a limit, optionally **for some minutes** – *NAS · Used above 90 % for 10 min* (sizes like GB and TB are converted)
 - **a tile's list gets a new entry or loses one** – a new request in Jellyseerr, a download that leaves the queue (finished); optionally only entries containing a text
 - a camera reports an event · a message reaches a webhook tile · the **AI watcher** notices something (see below) · *I start it* – a scene
 
-**Only if** (optional, all must hold): a value of another tile, or whether a service answers; also a time window (also over midnight) and days of the week.
+**Only if** (optional): a value of a tile or a flag, whether a service answers, the time, whether it is light or dark – joined by **and** (all must hold) or **or** (one is enough); also a time window (also over midnight) and days of the week.
 
 **Then**, one after another (up to 20 steps):
-- **send a message** – to all your channels or only some (Telegram, Discord, ntfy), optionally with the AI's situation report, its **review of the week** or a camera's current picture
+- **send a message** – to all your channels or only some (Telegram, Discord, ntfy, browser), optionally with the AI's situation report, its **review of the week** or a camera's current picture
 - **press a button** of a tile – the tile's own (pause downloads) or one of an entry (a switch like *Garden lights*)
-- **call an address** – GET, POST or PUT to a URL, e.g. a Home Assistant webhook or a script of your own; accounts limited to public addresses only reach the internet
+- **call an address** – GET, POST, PUT, PATCH or DELETE to a URL, e.g. Home Assistant or a script of your own, with headers of your own (for access keys). The answer, or a value from it, is the **result**; accounts limited to public addresses only reach the internet
 - **start a scene** · **wait** (1 minute to 24 hours) · **if … then … else**
+- **wait until something is so** – with a longest time, e.g. until the downloads are done
+- **ask in Telegram** – with 1 to 4 answers of your own as buttons; the answer is the result
+- **have the AI write a text** – from your instruction and the building blocks in it, with a look at the whole dashboard if you like; the text is the result
+- **set a flag**, or count it up and down
 
-**Building blocks** put current values into a message (and into the content of an address call): `{Jellyfin · List}` (what the tile's list shows, e.g. what is playing), `{NAS · CPU temperature}` (a value by its label), `{NAS · Status}` (reachable or not), `{entry}` (the new or finished entry, or the webhook message), `{reason}`, `{time}`, `{date}`. *＋ Insert a building block* below the message offers them with their current values; saving checks that they exist.
+**Result and failures**: what a question, the AI or an address brought is in the building block `{result}` in the steps after it, and *if … then* can check it (*the result is “Yes”*). Buttons, addresses and AI texts try again up to five times if you like; after that the workflow carries on or ends. Another way out is built with *if the last step failed, then …*.
+
+**Flags** are values of your own like *Holiday = on* or *Washes = 3*. Workflows set and check them, `{Flags · Holiday}` shows them in texts, and other programs can change them. Below the list of workflows you see and change them by hand. When a flag changes, the workflows are looked at right away.
+
+**Building blocks** put current values into a message (and into the content of an address call): `{Jellyfin · List}` (what the tile's list shows, e.g. what is playing), `{NAS · CPU temperature}` (a value by its label), `{NAS · Status}` (reachable or not), `{entry}` (the new or finished entry, or the webhook message), `{result}`, `{reason}`, `{time}`, `{date}`. *＋ Insert a building block* below the message offers them with their current values; saving checks that they exist.
 
 **Editing**
 - **Simple** shows the workflow as a sentence of coloured chips – tap one to edit it. **Advanced** is a canvas: drag the background to move, the wheel to zoom, blocks to place them; drop a block from the side bar (or a block of the workflow) onto a ＋ to put it there; undo and redo, a mini map, and *Tidy up* arranges everything again. *as a list* shows the classic blocks. *⤢ Full screen* gives the editor the whole page, with the settings and the live preview beside the canvas.

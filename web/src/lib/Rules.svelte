@@ -545,6 +545,7 @@
 <style>
   .rules { display: grid; gap: 10px; }
   .log details > summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+  .log ol li:not(.bad) { color: var(--text); }
   .log ol { list-style: none; margin: 4px 0 2px; padding: 0 0 0 10px; border-left: 2px solid var(--border); display: grid; gap: 2px; }
   /* Name and buttons in the head line, what the workflow does below over the whole width. */
   .rule { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "sw name act" ". body body"; gap: 4px 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); }

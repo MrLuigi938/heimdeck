@@ -118,6 +118,18 @@ func apiInput(r *http.Request, v any) error {
 	return json.Unmarshal(j, v)
 }
 
+// apiText is what a program has to say; "message" and "msg" are what Grafana,
+// Uptime Kuma and others call it.
+type apiText struct {
+	Text    string `json:"text"`
+	Message string `json:"message"`
+	Msg     string `json:"msg"`
+}
+
+func (t apiText) said() string {
+	return strings.TrimSpace(firstNonEmptyStr(t.Text, t.Message, t.Msg))
+}
+
 type apiValue struct {
 	Label  string   `json:"label"`
 	Value  string   `json:"value"`            // as the tile shows it
@@ -315,9 +327,7 @@ func (s *Server) apiWorkflows(w http.ResponseWriter, r *http.Request) {
 // conditions count as for every trigger, and a button that asks asks in
 // Telegram: no person confirmed anything here.
 func (s *Server) apiRun(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Text string `json:"text"`
-	}
+	var in apiText
 	if err := apiInput(r, &in); err != nil {
 		writeErr(w, 400, err)
 		return
@@ -358,7 +368,7 @@ func (s *Server) apiRun(w http.ResponseWriter, r *http.Request) {
 		skip("Seine Bedingungen gelten gerade nicht")
 		return
 	}
-	text := clipText(strings.TrimSpace(in.Text), 1000)
+	text := clipText(in.said(), 1000)
 	why := "🔌 " + i18n.T(lang, "Aufgerufen von außen")
 	if text != "" {
 		why += ": " + clip(text, 200)
@@ -370,15 +380,15 @@ func (s *Server) apiRun(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) apiNotify(w http.ResponseWriter, r *http.Request) {
 	var in struct {
+		apiText
 		Title    string   `json:"title"`
-		Text     string   `json:"text"`
 		Channels []string `json:"channels"`
 	}
 	if err := apiInput(r, &in); err != nil {
 		writeErr(w, 400, err)
 		return
 	}
-	title, text := clip(strings.TrimSpace(in.Title), 100), clipText(strings.TrimSpace(in.Text), 2000)
+	title, text := clip(strings.TrimSpace(in.Title), 100), clipText(in.said(), 2000)
 	if text == "" {
 		writeErr(w, 400, errors.New("Bitte einen Text für die Nachricht angeben"))
 		return

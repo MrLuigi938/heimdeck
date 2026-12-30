@@ -298,6 +298,14 @@ func TestWorkflowKinds(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	flagIs("Text", "hallo")
+	for i := 0; i < 100 && len(app.runRecords(me)) > 0; i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
+	api("POST", "/api/v1/workflows/"+called.ID+"/run", key, `{"title": "Kuma", "msg": "Radarr down"}`)
+	for i := 0; i < 100 && app.flagsOf(me)["Text"].Value == "hallo"; i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
+	flagIs("Text", "Radarr down")
 	if c, _ := api("POST", "/api/v1/workflows/"+open.ID+"/run", key, ""); c != 403 {
 		t.Fatalf("a workflow without that trigger: %d", c)
 	}
