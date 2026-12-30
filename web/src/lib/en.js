@@ -1907,4 +1907,6 @@ export const en = {
   'Text eingeben': 'Enter text',
   'Noch kein Text': 'No text yet',
   'Warte noch auf {names}': 'Still waiting for {names}',
+  '{day} {from}–{to} Uhr': '{day} {from}:00–{to}:00',
+  'Nachrichten schicken': 'Send messages',
 };

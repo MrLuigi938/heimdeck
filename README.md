@@ -28,6 +28,9 @@
 - **Cameras** – a still picture on a timer and the live stream of any RTSP/ONVIF camera right in the tile, with its events (motion, person, doorbell …) and notifications – no cloud, no extra software.
 - **Actions** – approve Jellyseerr requests, pause SABnzbd or AdGuard, switch the evcc charge mode, toggle Home Assistant, ioBroker, Shelly or FRITZ!Box smart-home devices, switch WLED presets, restart UniFi devices, call webhooks …
 - **One search** (press `/`) – tiles, media libraries, documents, photos, games, files, smart-home devices, DNS queries and more in a single search box: as a large window with filters, preview and keyboard control, as one column per service or as a compact list. More keyboard shortcuts, all changeable.
+- **Workflows** – “when …, only if …, then …” without code: at sunset, when a disk fills up soon, when a window stays open. They press buttons, ask you in Telegram, call Home Assistant or send a message; build them on a canvas or let the AI draft one.
+- **Works with other programs** – access keys and a small API connect Home Assistant, n8n, Node-RED, Grafana, phone shortcuts and scripts, in both directions ([guide](docs/connect.md)).
+- **Your page, your way** – arrange title, search, groups and info blocks (clock, weather, system values, photo frame, heatmap, charts, notes) freely, or start from a template. Moving light behind it if you like.
 - **AI chat** – ask your own AI (Ollama, LM Studio …) or a provider with an OpenAI-compatible API about your search results, or give it text, PDF and Word files to summarize, translate or rewrite; optional web results through SearXNG.
 - **Themes** – 21 of them: classic palettes, playful ones like Neon City, Luna 2001, Studio or Fluid Glass, and festive themes for New Year's Eve, Easter, Halloween, Advent and Christmas that switch themselves on for their days, with fireworks, snow or bats behind the tiles. Corners, glass or solid tiles, font and spacing on top; a theme of its own per dashboard.
 - **Uptime and alerts** – every service is checked once a minute, with a 24 h / 3 day history. Outages are reported via Discord, ntfy, Telegram or browser notifications.
@@ -44,6 +47,14 @@
 
 <details>
 <summary><b>More screenshots</b></summary>
+
+**A freely arranged page** – weather, system values, photo frame, heatmap and charts, with moving light behind them
+
+![Free page](docs/images/release-1.9.0-page.webp)
+
+**Workflows on a canvas** – the green line is the way it would run right now
+
+![Workflow](docs/images/release-1.9.0-workflow.webp)
 
 **Search across all services** (press `/`) – filters, keyboard control and a preview with the hit's buttons
 
@@ -84,7 +95,7 @@ services:
 docker compose up -d
 ```
 
-Open `http://<your-server>:3000`, create your user and click 🐳 to add your containers. Done.
+Open `http://<your-server>:3000`, create your user and click *Find services automatically* (the container symbol) to add your containers. Done.
 
 **Other ways to install** – without Docker on Debian, Ubuntu and Raspberry Pi OS, as a Proxmox LXC container, or as a single binary: see the [installation guide](docs/installation.md).
 

@@ -13,7 +13,7 @@
   const SCOPES = [
     { id: 'read', label: 'Lesen', help: 'Kacheln, Werte, Merker und die Liste der Workflows' },
     { id: 'run', label: 'Workflows und Merker', help: 'Workflows starten und Merker setzen' },
-    { id: 'notify', label: 'Nachrichten', help: 'Nachrichten über deine Kanäle schicken' },
+    { id: 'notify', label: 'Nachrichten schicken', help: 'Nachrichten über deine Kanäle schicken' },
   ];
   let keys = $state(null);
   let workflows = $state([]);

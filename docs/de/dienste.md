@@ -122,7 +122,7 @@ Die Kachel **Kamera (RTSP/ONVIF)** funktioniert mit fast jeder IP-Kamera im eige
 Auf der Kachel:
 
 - **Standbild**: beim Laden des Dashboards, alle 10 oder 30 Sekunden, jede Minute, alle 5 oder 15 Minuten – oder nur auf Klick. Ohne Standbild-Adresse nimmt Heimdeck das Bild aus dem Stream (das neueste Schlüsselbild).
-- **▶ Livebild**: der Stream läuft direkt in der Kachel, ⛶ zeigt ihn im Vollbild. Er stoppt, sobald der Tab im Hintergrund ist, spätestens nach 30 Minuten. Alle Zuschauer teilen sich eine Verbindung zur Kamera.
+- **▶ Livebild**: der Stream läuft direkt in der Kachel, der Vollbild-Knopf zeigt ihn im Vollbild. Er stoppt, sobald der Tab im Hintergrund ist, spätestens nach 30 Minuten. Alle Zuschauer teilen sich eine Verbindung zur Kamera.
 - **Ereignisse**: *automatisch* nimmt die ONVIF-Ereignisse der Kamera. Für Kameras, die nur RTSP können, erkennt Heimdeck mit *aus dem Stream erkennen* Bewegung selbst (daran, wie stark sich das Bild ändert, mit einstellbarer Empfindlichkeit) – der Stream läuft dann dauernd. Zu jedem Ereignis bleibt ein Bild des Moments; die neuesten stehen unter dem Bild, das letzte als Hinweis im Bild. Ereignisse liegen im Arbeitsspeicher (die letzten 20 pro Kamera) und sind nach einem Neustart weg.
 - **Benachrichtigungen**: *Bei Ereignissen benachrichtigen* ankreuzen – über deine Kanäle unter *Einstellungen → Benachrichtigungen*, höchstens alle 5 Minuten pro Kamera.
 
@@ -133,14 +133,14 @@ Das Video wird so weitergegeben, wie es kommt (kein Umrechnen, kaum CPU): **H.26
 1. In Proxmox: Rechenzentrum → Berechtigungen → **API-Token** → Token anlegen (z. B. `root@pam`, Name `heimdeck`) und **„Privilegtrennung“ abwählen** – sonst hat der Token keine eigenen Rechte und die Kachel bleibt leer. Mit Privilegtrennung dem Token selbst die Rolle **PVEAuditor** auf `/` geben (Rechenzentrum → Berechtigungen → Hinzufügen → API-Token-Berechtigung), zusätzlich **PVEVMUser** zum Starten und Stoppen von Gästen.
 2. In Heimdeck: Startseite → **Proxmox verbinden** (oder Proxmox-Kachel anlegen) und das Token im Format `benutzer@pam!name=geheimnis` eintragen.
 
-Danach findet 🔍 die Dienste in deinen VMs und Containern: am Namen bzw. an den Tags (z. B. `jellyfin`, `adguard`, `paperless-ngx` – so heißen auch die Container der Proxmox-Community-Skripte), mit der IP-Adresse des Gasts und dem üblichen Port. VMs brauchen dafür den QEMU-Gast-Agenten.
+Danach findet *Dienste automatisch finden* (die Lupe oben rechts) die Dienste in deinen VMs und Containern: am Namen bzw. an den Tags (z. B. `jellyfin`, `adguard`, `paperless-ngx` – so heißen auch die Container der Proxmox-Community-Skripte), mit der IP-Adresse des Gasts und dem üblichen Port. VMs brauchen dafür den QEMU-Gast-Agenten.
 
 ## Paperless-AI
 
 Die Kachel kann mit jeder Version von Paperless-AI: ab 4.0 zeigt sie die Zahlen des Dashboards, die Warteschlange und die Dokumente, bei 3.x nur den Verarbeitungsstand von heute.
 
 - **API-Key**: in Paperless-AI unter Einstellungen → API-Schlüssel einen eigenen Schlüssel anlegen. Für Zahlen, Liste und Suche reicht „Dokumente lesen“; für die Suche nach Bedeutung braucht er „Fragen & Chat“, für die Knöpfe „Administration“. Der globale `API_KEY` geht auch (mit Admin-Rechten).
-- **Suche nach Bedeutung**: in der Kachel einschalten, dann fragt 🔍 zusätzlich den KI-Index von Paperless-AI – er findet Dokumente, die zur Frage passen, auch ohne das genaue Wort. Volltext-Treffer stehen vorn, KI-Treffer sind mit „KI“ markiert.
+- **Suche nach Bedeutung**: in der Kachel einschalten, dann fragt die Suche zusätzlich den KI-Index von Paperless-AI – er findet Dokumente, die zur Frage passen, auch ohne das genaue Wort. Volltext-Treffer stehen vorn, KI-Treffer sind mit „KI“ markiert.
 - **Paperless-AI 4.5 wie Paperless-ngx**: Mit dem eingebauten Archiv bietet Paperless-AI auch die API von Paperless-ngx unter `/ngx/api/`. Eine **Paperless-ngx-Kachel** mit der Adresse von Paperless-AI (oder `https://…/ngx`, wie die Handy-Apps sie nutzen) und einem API-Schlüssel von Paperless-AI funktioniert dann genau wie mit Paperless-ngx – Zahlen, Vorschaubilder, Suche; Treffer öffnen das Dokument in Paperless-AI. Mit Paperless-ngx als Archiv verbindest du die Paperless-ngx-Kachel mit Paperless-ngx selbst.
 
 ## Docker-Kachel

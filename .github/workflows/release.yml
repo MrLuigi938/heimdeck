@@ -41,9 +41,24 @@ jobs:
           # The Chrome extension (Heimdeck as the new tab), its files at the top.
           (cd extras/chrome-newtab && zip -qr "../../dist/heimdeck-chrome-extension.zip" .)
           cd dist && sha256sum * > checksums.txt
+      # The notes of a release are written beforehand in .github/release-notes/<tag>.md;
+      # without such a file (betas) GitHub lists the changes itself.
+      - id: notes
+        run: |
+          f=".github/release-notes/$GITHUB_REF_NAME.md"
+          if [ -f "$f" ]; then
+            echo "file=$f" >> "$GITHUB_OUTPUT"
+            echo "name=Heimdeck ${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+            echo "auto=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            echo "auto=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*
-          generate_release_notes: true
+          name: ${{ steps.notes.outputs.name }}
+          body_path: ${{ steps.notes.outputs.file }}
+          generate_release_notes: ${{ steps.notes.outputs.auto }}
           # Tags like v1.2.0-beta.1 become a pre-release, which is never shown as the latest release.
           prerelease: ${{ contains(github.ref_name, '-') }}

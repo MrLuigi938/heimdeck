@@ -168,7 +168,9 @@
   function fit() {
     if (!box) return;
     const ns = graph.nodes;
-    const minX = Math.min(...ns.map((n) => n.x)), maxX = Math.max(...ns.map((n) => n.x + n.w));
+    // Lines that turn to the next row swing out beside the blocks.
+    const swing = ns.some((n) => n.y > ns[0].y + ns[0].h * 2) ? 50 : 0;
+    const minX = Math.min(...ns.map((n) => n.x)) - swing, maxX = Math.max(...ns.map((n) => n.x + n.w)) + swing;
     const minY = Math.min(...ns.map((n) => n.y)), maxY = Math.max(...ns.map((n) => n.y + n.h));
     const r = box.getBoundingClientRect();
     const free = !small && (sel || panel) ? r.width - 360 : r.width; // the side panel covers the right

@@ -120,7 +120,7 @@ The **Camera (RTSP/ONVIF)** tile works with almost any IP camera that is reachab
 On the tile:
 
 - **Still picture**: when the dashboard loads, every 10 or 30 seconds, every minute, every 5 or 15 minutes – or only on click. Without a snapshot address Heimdeck takes the picture from the stream (the newest key frame).
-- **▶ Live**: the stream plays right in the tile, ⛶ makes it full screen. It stops when the tab is in the background and after 30 minutes at the latest. Everyone watching shares one connection to the camera.
+- **▶ Live**: the stream plays right in the tile, the full-screen button makes it full screen. It stops when the tab is in the background and after 30 minutes at the latest. Everyone watching shares one connection to the camera.
 - **Events**: *automatic* uses the camera's ONVIF events. For cameras that only offer RTSP, *detect in the stream* lets Heimdeck notice motion itself (from how much the picture changes, with a sensitivity setting) – the stream then runs all the time. Each event keeps a picture of the moment; the newest show below the picture and the last one as a badge on it. Events are kept in memory (the last 20 per camera) and are gone after a restart.
 - **Notifications**: tick *Notify me about events* – through your channels under *Settings → Notifications*, at most every 5 minutes per camera.
 
@@ -131,14 +131,14 @@ Video is passed on as it comes (no re-encoding, hardly any CPU): **H.264** plays
 1. In Proxmox: Datacenter → Permissions → **API Tokens** → add a token (e.g. `root@pam`, name `heimdeck`) and **untick “Privilege Separation”** – otherwise the token has no rights of its own and the tile stays empty. With privilege separation, give the token itself the role **PVEAuditor** on `/` (Datacenter → Permissions → Add → API Token Permission), plus **PVEVMUser** to start and stop guests.
 2. In Heimdeck: start page → **Connect Proxmox** (or add a Proxmox tile) and enter the token as `user@pam!name=secret`.
 
-After that, 🔍 finds the services running in your VMs and containers: by name or tags (e.g. `jellyfin`, `adguard`, `paperless-ngx` – the containers of the Proxmox community scripts are named like this), with the IP address of the VM or container and the usual port. VMs need the QEMU guest agent for this.
+After that, *Find services automatically* (the magnifier at the top right) finds the services running in your VMs and containers: by name or tags (e.g. `jellyfin`, `adguard`, `paperless-ngx` – the containers of the Proxmox community scripts are named like this), with the IP address of the VM or container and the usual port. VMs need the QEMU guest agent for this.
 
 ## Paperless-AI
 
 The tile works with every Paperless-AI version: 4.x shows the dashboard numbers, the queue and the documents; 3.x only the processing state of today.
 
 - **API key**: in Paperless-AI under Settings → API keys create a key of its own. “Read documents” is enough for the numbers, list and search; “Ask & chat” for the search by meaning, “Administration” for the buttons. The global `API_KEY` also works (with admin rights).
-- **Search by meaning**: switch it on in the tile, and 🔍 also asks Paperless-AI's AI index – it finds documents that fit the question without the exact word. Full-text hits come first, AI hits are marked “AI”.
+- **Search by meaning**: switch it on in the tile, and the search also asks Paperless-AI's AI index – it finds documents that fit the question without the exact word. Full-text hits come first, AI hits are marked “AI”.
 - **Paperless-AI 4.5 like Paperless-ngx**: with the built-in archive, Paperless-AI also offers the Paperless-ngx API under `/ngx/api/`. A **Paperless-ngx tile** with the address of Paperless-AI (or `https://…/ngx`, as the mobile apps use it) and a Paperless-AI API key then works just like with Paperless-ngx – numbers, thumbnails, search; hits open the document in Paperless-AI. With Paperless-ngx as the archive, connect the Paperless-ngx tile to Paperless-ngx itself.
 
 ## Docker tile

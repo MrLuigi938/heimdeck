@@ -65,7 +65,7 @@
     cells.forEach((row, d) => row.forEach((v, h) => { if (v != null && (!best || v > best.v)) best = { v, d, h }; }));
     return best;
   });
-  const say = (c) => `${days[c.d]} ${hour(c.h)}–${hour((c.h + 1) % 24)} ${t('Uhr')}: ${c.v == null ? t('keine Werte') : 'Ø ' + fmt(c.v)}`;
+  const say = (c) => `${t('{day} {from}–{to} Uhr', { day: days[c.d], from: hour(c.h), to: hour((c.h + 1) % 24) })}: ${c.v == null ? t('keine Werte') : 'Ø ' + fmt(c.v)}`;
 </script>
 
 {#if error || (data && !flat.length)}

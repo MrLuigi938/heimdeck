@@ -28,6 +28,9 @@
 - **Kameras** – Standbild mit Timer und Livebild jeder RTSP-/ONVIF-Kamera direkt in der Kachel, dazu ihre Ereignisse (Bewegung, Person, Klingel …) und Benachrichtigungen – ohne Cloud und Zusatzsoftware.
 - **Aktionen** – Jellyseerr-Anfragen genehmigen, SABnzbd oder AdGuard pausieren, Lademodus in evcc wechseln, Smart-Home-Geräte in Home Assistant, ioBroker, Shelly oder der FRITZ!Box schalten, WLED-Presets wechseln, UniFi-Geräte neu starten, Webhooks aufrufen …
 - **Eine Suche** (Taste `/`) – Kacheln, Medienbibliotheken, Dokumente, Fotos, Spiele, Dateien, Smart-Home-Geräte, DNS-Abfragen und mehr in einem Suchfeld: als großes Fenster mit Filtern, Vorschau und Tastatursteuerung, als Spalte pro Dienst oder als kompakte Liste. Dazu weitere Tastenkürzel, alle änderbar.
+- **Workflows** – „Wenn …, nur wenn …, dann …“ ohne Programmieren: bei Sonnenuntergang, wenn eine Platte bald voll ist, wenn ein Fenster offen bleibt. Sie drücken Knöpfe, fragen dich in Telegram, rufen Home Assistant auf oder schicken eine Nachricht; bauen kannst du sie auf einer Leinwand oder von der KI entwerfen lassen.
+- **Verbindet sich mit anderen Programmen** – Zugangsschlüssel und eine kleine Schnittstelle für Home Assistant, n8n, Node-RED, Grafana, Handy und Skripte, in beide Richtungen ([Anleitung](docs/de/externe-programme.md)).
+- **Deine Seite, wie du sie willst** – Titel, Suche, Gruppen und Info-Blöcke (Uhr, Wetter, Systemwerte, Foto-Rahmen, Heatmap, Diagramme, Notizen) frei anordnen oder mit einer Vorlage beginnen. Auf Wunsch mit bewegtem Licht dahinter.
 - **KI-Chat** – frag deine eigene KI (Ollama, LM Studio …) oder einen Anbieter mit OpenAI-kompatibler Schnittstelle zu deinen Suchtreffern, oder gib ihr Text-, PDF- und Word-Dateien zum Zusammenfassen, Übersetzen oder Umschreiben; auf Wunsch mit Web-Ergebnissen über SearXNG.
 - **Themes** – 21 Stück: klassische Paletten, verspielte wie Neon City, Luna 2001, Studio oder Flüssigglas und Festtags-Themes für Silvester, Ostern, Halloween, Advent und Weihnachten, die sich zu ihren Tagen selbst einschalten – mit Feuerwerk, Schnee oder Fledermäusen hinter den Kacheln. Dazu Ecken, Glas- oder massive Kacheln, Schrift und Abstände; pro Dashboard ein eigenes Theme.
 - **Verfügbarkeit und Benachrichtigungen** – jeder Dienst wird jede Minute geprüft, mit Verlauf über 24 Stunden oder 3 Tage. Ausfälle werden per Discord, ntfy, Telegram oder Browser gemeldet.
@@ -44,6 +47,14 @@
 
 <details>
 <summary><b>Weitere Screenshots</b></summary>
+
+**Eine frei angeordnete Seite** – Wetter, Systemwerte, Foto-Rahmen, Heatmap und Diagramme, dahinter bewegtes Licht
+
+![Freie Seite](docs/images/release-1.9.0-page.webp)
+
+**Workflows auf einer Leinwand** – die grüne Linie ist der Weg, den er jetzt nehmen würde
+
+![Workflow](docs/images/release-1.9.0-workflow.webp)
 
 **Eine Suche über alle Dienste** (Taste `/`) – Filter, Tastatursteuerung und eine Vorschau mit den Knöpfen des Treffers
 
@@ -84,7 +95,7 @@ services:
 docker compose up -d
 ```
 
-Dann `http://<server>:3000` öffnen, Benutzer anlegen und auf 🐳 klicken, um deine Container hinzuzufügen. Fertig.
+Dann `http://<server>:3000` öffnen, Benutzer anlegen und auf *Dienste automatisch finden* (das Container-Symbol) klicken, um deine Container hinzuzufügen. Fertig.
 
 **Weitere Installationsarten** – ohne Docker auf Debian, Ubuntu und Raspberry Pi OS, als Proxmox-LXC-Container oder als einzelnes Programm: siehe [Installationsanleitung](docs/de/installation.md).
 

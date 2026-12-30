@@ -5,6 +5,9 @@ Heimdeck lässt sich in beide Richtungen verbinden:
 - **Von außen nach Heimdeck:** Ein Programm startet Workflows, setzt Merker, liest Werte oder schickt dir Nachrichten.
 - **Von Heimdeck nach außen:** Ein Workflow ruft mit *Eine Adresse aufrufen* jedes Programm, das einen Webhook oder eine HTTP-Schnittstelle hat.
 
+![Einstellungen, Externe Programme: Zugangsschlüssel und fertige Beispiele](../images/release-1.9.0-programs.webp)
+<sub>Demo-Daten, Oberfläche auf Englisch</sub>
+
 | Programm | nach Heimdeck | von Heimdeck |
 |---|---|---|
 | Home Assistant | `rest_command`, REST-Sensor | Webhook oder REST-API |
@@ -27,7 +30,7 @@ MQTT spricht Heimdeck nicht selbst. Der Umweg geht über Home Assistant, ioBroke
 |---|---|
 | Lesen | Kacheln, Werte, Merker, Liste der Workflows |
 | Workflows und Merker | Workflows starten, Merker setzen |
-| Nachrichten | Nachrichten über deine Kanäle |
+| Nachrichten schicken | Nachrichten über deine Kanäle |
 
 Nimm je Programm einen eigenen Schlüssel mit so wenig Rechten wie nötig. Löschen sperrt ihn sofort. Ein Schlüssel handelt für dein Konto und sieht keine gesperrten oder ausgeblendeten Gruppen. **Knöpfe drückt er nie direkt**, das geht nur über einen Workflow, den du dafür gebaut hast. Fragt ein Knopf darin nach, kommt die Frage auch hier in Telegram. Von unterwegs nur über HTTPS benutzen, sonst ist der Schlüssel mitlesbar.
 
@@ -60,7 +63,7 @@ Alle beginnen mit `https://heimdeck.example/api/v1`.
 | `PUT /flags/{Name}` | Workflows und Merker | setzt einen Merker: `{"value": "an"}` oder reiner Text; mit `?op=add` zählt er |
 | `GET /workflows` | Lesen | Workflows mit ID, letztem Lauf und ob sie startbar sind |
 | `POST /workflows/{ID oder Name}/run` | Workflows und Merker | startet einen Workflow |
-| `POST /notify` | Nachrichten | `{"title": "…", "text": "…", "channels": ["telegram"]}`; ohne `channels` an alle |
+| `POST /notify` | Nachrichten schicken | `{"title": "…", "text": "…", "channels": ["telegram"]}`; ohne `channels` an alle |
 
 Werte haben den Text der Kachel (`value`) und, wenn es eine Zahl ist, `number`: Größen in Byte, Leistung in W, Energie in Wh. Fehler kommen als `{"error": "…"}`: 401 heißt Schlüssel falsch, 403 Recht fehlt, 404 gibt es nicht.
 

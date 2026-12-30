@@ -5,6 +5,9 @@ Heimdeck connects in both directions:
 - **From outside to Heimdeck:** a program starts workflows, sets flags, reads values or sends you messages.
 - **From Heimdeck to the outside:** with *Call an address* a workflow reaches any program that has a webhook or an HTTP API.
 
+![Settings, Other programs: access keys and ready examples](images/release-1.9.0-programs.webp)
+<sub>Demo data</sub>
+
 | Program | to Heimdeck | from Heimdeck |
 |---|---|---|
 | Home Assistant | `rest_command`, REST sensor | webhook or REST API |
@@ -27,7 +30,7 @@ Heimdeck does not speak MQTT itself. Go through Home Assistant, ioBroker or Node
 |---|---|
 | Read | tiles, values, flags, the list of workflows |
 | Workflows and flags | start workflows, set flags |
-| Messages | messages over your channels |
+| Send messages | messages over your channels |
 
 Give each program its own key with as few rights as it needs. Deleting a key locks it out at once. A key acts for your account and sees no locked or hidden groups. **It never presses buttons directly** – only through a workflow you built for it. If a button in it asks first, the question comes to Telegram here, too. From outside your home use HTTPS only, or the key can be read along the way.
 
@@ -60,7 +63,7 @@ All of them start with `https://heimdeck.example/api/v1`.
 | `PUT /flags/{name}` | Workflows and flags | sets a flag: `{"value": "on"}` or plain text; with `?op=add` it counts |
 | `GET /workflows` | Read | workflows with ID, last run and whether they can be started |
 | `POST /workflows/{ID or name}/run` | Workflows and flags | starts a workflow |
-| `POST /notify` | Messages | `{"title": "…", "text": "…", "channels": ["telegram"]}`; without `channels` to all |
+| `POST /notify` | Send messages | `{"title": "…", "text": "…", "channels": ["telegram"]}`; without `channels` to all |
 
 Values carry the tile's text (`value`) and, if it is a number, `number`: sizes in bytes, power in W, energy in Wh. Errors come as `{"error": "…"}`: 401 means a wrong key, 403 a missing right, 404 not found.
 

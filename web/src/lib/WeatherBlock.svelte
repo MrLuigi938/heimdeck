@@ -25,7 +25,7 @@
   let hours = $derived((w.hours || []).slice(0, Math.max(6, Math.min(25, Number(opt.hours) || 24))));
   let chartW = $state(0);
   // As many labels as fit, evenly spread.
-  let step = $derived(Math.max(1, Math.ceil(hours.length / Math.max(2, Math.floor((chartW || 300) / 46)))));
+  let step = $derived(Math.max(1, Math.ceil(hours.length / Math.max(2, Math.floor((chartW || 300) / Math.max(46, (chartW || 300) / 10))))));
   let curve = $derived.by(() => {
     if (hours.length < 2) return null;
     const temps = hours.map((h) => h.temp);
