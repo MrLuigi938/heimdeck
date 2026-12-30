@@ -23,7 +23,7 @@ import (
 
 const reportPrompt = "Write a short situation report about the user's home from their dashboard above. " +
 	"First what needs attention: services marked OFFLINE, warnings, nearly full disks, failed downloads or jobs – or one line saying all is well. " +
-	"Then today: the weather and the next appointments, if those tiles exist. Then in a line or two what is going on (downloads, streams, requests). " +
+	"Then today: the weather and the next appointments, and any note or countdown for today, if the dashboard shows them. Then in a line or two what is going on (downloads, streams, requests). " +
 	"At most about 12 short lines, an emoji at the start of each part, no tables or headings, nothing that is not on the dashboard."
 
 func aiLanguage(lang string) string { return map[string]string{"de": "German", "en": "English"}[lang] }

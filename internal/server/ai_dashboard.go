@@ -75,13 +75,19 @@ func (s *Server) aiTiles(r *http.Request) ([]store.Tile, map[int64]aiGroup) {
 		}
 		return shown[i].Position < shown[j].Position
 	})
+	// The weather of a block on the page stands first: it is what every report asks for.
+	if blocks := s.blockTiles(uid(r), shown); len(blocks) > 0 {
+		groups[0] = aiGroup{name: "info blocks", board: "page"}
+		shown = append(blocks, shown...)
+	}
 	return shown, groups
 }
 
 // dashboardContext returns the text and how many tiles it covers.
 func (s *Server) dashboardContext(r *http.Request) (string, int) {
 	shown, groups := s.aiTiles(r)
-	if len(shown) == 0 {
+	notes := s.blockNotes(uid(r), time.Now())
+	if len(shown) == 0 && len(notes) == 0 {
 		return "", 0
 	}
 	if len(shown) > dashMaxTiles {
@@ -104,7 +110,10 @@ func (s *Server) dashboardContext(r *http.Request) (string, int) {
 
 	var b strings.Builder
 	lastGroup := int64(-1)
-	n := 0
+	n := len(notes)
+	if n > 0 {
+		b.WriteString("## page · notes and countdowns\n" + strings.Join(notes, "\n") + "\n")
+	}
 	for i, t := range shown {
 		if b.Len()+len(lines[i]) > dashTotalChars {
 			b.WriteString("(more tiles left out)\n")
@@ -148,7 +157,11 @@ func (s *Server) tileDetail(t store.Tile, lang string, items, chars int, own boo
 	if !ok || !t.ShowWidget || !integ.Def().HasWidget || !configured(integ, t) {
 		return b.String()
 	}
-	w, pending, err := s.widget(t, lang, dashWait)
+	wait := dashWait
+	if t.ID < 0 {
+		wait = 3 * dashWait // a block's data is not kept fresh in the background, so it may have to be fetched
+	}
+	w, pending, err := s.widget(t, lang, wait)
 	switch {
 	case pending:
 		b.WriteString("  (live data still loading)\n")

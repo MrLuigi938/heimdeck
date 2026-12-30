@@ -598,7 +598,7 @@
 </Modal>
 
 <style>
-  .cat { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: -6px; }
+  .cat { font-size: 12px; color: var(--muted); margin-bottom: -6px; }
   .picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
   .pick { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px; background: var(--surface-2); }
   .pick-name { font-size: 13.5px; text-align: center; }
@@ -608,7 +608,7 @@
   .pick-wrap .pick { width: 100%; }
   .own .pick { border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
   .own-badge {
-    position: absolute; top: -8px; right: -6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; pointer-events: none;
+    position: absolute; top: -8px; right: -6px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; pointer-events: none;
     background: var(--accent); color: var(--on-accent, #fff); box-shadow: var(--shadow); animation: sparkle 2.4s ease-in-out infinite;
   }
   @keyframes sparkle { 50% { filter: brightness(1.25); transform: scale(1.06); } }
@@ -650,7 +650,7 @@
   .parts[open] summary { margin-bottom: 4px; }
   .example { display: block; font-size: 12px; padding: 6px 8px; border-radius: var(--r-xs); background: var(--surface-2); overflow-x: auto; white-space: nowrap; }
   .choice-field { max-width: 260px; }
-  .part-group { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-top: 6px; }
+  .part-group { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 6px; }
   .part { display: flex; align-items: center; gap: 8px; }
   .part .section { font-style: italic; }
   .rec { padding: 2px 6px; font-size: 13px; opacity: .45; filter: grayscale(1); }
@@ -661,12 +661,12 @@
   .eid { font-size: 12px; color: var(--muted); font-family: ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (max-width: 520px) { .entry { grid-template-columns: minmax(0, 1fr) auto; } .eid { grid-row: 2; grid-column: 1 / -1; } }
   .choices.dim { opacity: .6; }
-  .cgroup { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 6px 0 2px; }
+  .cgroup { font-size: 12px; color: var(--muted); margin: 6px 0 2px; }
   .choice { display: flex; gap: 10px; align-items: center; padding: 5px 6px; border-radius: var(--r-xs); cursor: pointer; font-size: 13.5px; }
   .choice:hover { background: var(--surface-2); }
   .cname { flex: 1; min-width: 0; display: grid; }
   .cname > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cid { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--muted); }
+  .cid { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
   .cval { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
   .bad { color: var(--bad-text); }
   .help.ok { color: var(--ok-text); }

@@ -34,7 +34,7 @@
 <style>
   .agenda { height: 100%; display: flex; flex-direction: column; gap: .4em; padding: clamp(8px, 4cqmin, 16px); box-sizing: border-box; overflow: hidden; text-align: left;
     font-size: calc(clamp(11px, min(4cqw, 7cqh), 15px) * var(--ib-scale, 1)); }
-  .head { display: flex; align-items: baseline; gap: .6em; font-size: .78em; text-transform: uppercase; letter-spacing: .05em; opacity: .7; font-weight: 650; flex: none; white-space: nowrap; overflow: hidden; }
+  .head { display: flex; align-items: baseline; gap: .6em; font-size: .78em; letter-spacing: .05em; opacity: .7; font-weight: 650; flex: none; white-space: nowrap; overflow: hidden; }
   .today { margin-left: auto; color: var(--ib-accent); opacity: 1; }
   .list { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
   .ev { display: flex; align-items: center; gap: .6em; height: 40px; flex: none; min-width: 0; }

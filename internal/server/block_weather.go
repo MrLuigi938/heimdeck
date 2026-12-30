@@ -9,7 +9,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/heimdeck/heimdeck/internal/logging"
-	"github.com/heimdeck/heimdeck/internal/store"
 )
 
 // handleBlockWeather gives a weather block on the free page its data for a
@@ -23,12 +22,7 @@ func (s *Server) handleBlockWeather(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errors.New("Bitte einen Ort angeben"))
 		return
 	}
-	units := "°C"
-	if q.Get("units") == "°F" {
-		units = "°F"
-	}
-	// The whole week: the block shows as many days as it has room for.
-	t := store.Tile{Name: place, Integration: "weather", Config: map[string]string{"place": place, "days": "7", "units": units}}
+	t := weatherTile(place, q.Get("units"))
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 	data, err := s.safeFetch(ctx, t, langOf(r))

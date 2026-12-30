@@ -39,7 +39,8 @@ func TestBlockWeather(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	srv := httptest.NewServer(New(st, auth.New(st, false), nil, nil).Handler())
+	app := New(st, auth.New(st, false), nil, nil)
+	srv := httptest.NewServer(app.Handler())
 	t.Cleanup(srv.Close)
 
 	stranger := newTestClient(t, srv.URL)
@@ -60,6 +61,17 @@ func TestBlockWeather(t *testing.T) {
 	weather, _ := wd["weather"].(map[string]any)
 	if weather == nil || weather["kind"] != "cloudy" {
 		t.Fatalf("no weather for the block: %v", body)
+	}
+	// And everything that reads the dashboard knows it too: the reports in
+	// Telegram and the AI had no weather when it was a block, not a tile.
+	layout := `{"all":{"mode":"free","blocks":{"i1a":{"type":"weather","opt":{"place":"52.5, 13.4"}},"i2b":{"type":"text","opt":{"text":"Muell rausbringen"}}}}}`
+	if code, body := luis.call("PUT", "/api/settings", map[string]string{"pageLayout": layout}); code != 200 {
+		t.Fatalf("layout: %d %v", code, body)
+	}
+	users, _ := st.Users()
+	dash, n := app.dashboardContext(app.botRequest(t.Context(), users[0].ID, "en"))
+	if n != 2 || !strings.Contains(dash, "52.5, 13.4 (Weather)") || !strings.Contains(dash, "-1°") || !strings.Contains(dash, "Muell rausbringen") {
+		t.Fatalf("the AI does not see the blocks (%d): %s", n, dash)
 	}
 	// The same place again comes from the cache (at most every ten minutes).
 	before := asked

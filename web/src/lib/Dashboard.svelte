@@ -1706,7 +1706,7 @@
   .group-tools { display: flex; gap: 2px; flex-wrap: wrap; }
   .vis { font-size: 12px; color: var(--muted); }
   .locked { display: flex; align-items: center; gap: 10px; padding: 10px 14px; flex-wrap: wrap; }
-  .lock-name { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+  .lock-name { font-size: 13px; color: var(--muted); font-weight: 600; }
   .locked input { width: 180px; padding: 6px 10px; }
   .lock-hint { flex-basis: 100%; }
   .net { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 13px; color: var(--muted); }

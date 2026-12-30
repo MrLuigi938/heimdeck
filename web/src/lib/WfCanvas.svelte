@@ -570,7 +570,7 @@
   .edges path.on { stroke: #1d9e75; stroke-width: 3; }
   .edges path.dim { stroke-dasharray: 5 5; opacity: .45; }
   .mid { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; }
-  .elabel { font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--surface-solid, var(--bg)); color: var(--muted); border: 1px solid var(--border); }
+  .elabel { font-size: 12px; padding: 0 6px; border-radius: 8px; background: var(--surface-solid, var(--bg)); color: var(--muted); border: 1px solid var(--border); }
   .elabel.on { color: #1d9e75; border-color: #1d9e75; }
   .plus { width: 22px; height: 22px; padding: 0; justify-content: center; border-radius: 50%; font-size: 12px; opacity: .55; background: var(--surface-solid, var(--bg)); }
   .plus:hover, .plus.target { opacity: 1; border-color: var(--accent); }
@@ -588,9 +588,9 @@
   .node:hover { border-color: var(--hue); }
   .node.sel { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
   .node.dim { opacity: .5; }
-  .kind { font-size: 11px; color: color-mix(in srgb, var(--hue) 75%, var(--text)); }
+  .kind { font-size: 12px; color: color-mix(in srgb, var(--hue) 75%, var(--text)); }
   .label { font-size: 13px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .mark { position: absolute; top: 6px; right: 6px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; }
+  .mark { position: absolute; top: 6px; right: 6px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; }
   .mark.ok { background: color-mix(in srgb, #1d9e75 25%, transparent); color: #1d9e75; }
   .mark.no { background: color-mix(in srgb, var(--bad) 25%, transparent); color: var(--bad-text, var(--bad)); }
   .join { position: absolute; width: 64px; height: 64px; border-radius: 50%; padding: 0; justify-content: center; font-weight: 600; font-size: 13px; color: var(--accent-text, var(--accent)); background: var(--surface-solid, var(--bg)); border: 2px solid color-mix(in srgb, #7f77dd 60%, transparent); }
@@ -598,7 +598,7 @@
   .palette { position: absolute; left: 10px; top: 10px; width: 150px; display: grid; gap: 4px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-solid, var(--bg)); cursor: default; }
   .palette.narrow { width: auto; padding: 5px; }
   .palette.narrow .pitem { justify-content: center; padding: 5px 7px; font-size: 15px; }
-  .ptitle { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 0 4px 2px; }
+  .ptitle { font-size: 12px; color: var(--muted); padding: 0 4px 2px; }
   .pitem { --hue: #888780; justify-content: flex-start; gap: 6px; font-size: 13px; padding: 5px 8px; border-left: 3px solid var(--hue); cursor: grab; }
   .pitem.trig { --hue: #7f77dd; }
   .pitem.cond { --hue: #e0a12a; }

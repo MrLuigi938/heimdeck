@@ -523,13 +523,13 @@
   .rule.off .body, .rule.off .name { opacity: .55; }
   .rule .body { grid-area: body; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
   .switch { padding-top: 2px; }
-  .badge { font-size: 11px; font-weight: 400; padding: 1px 6px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
+  .badge { font-size: 12px; font-weight: 400; padding: 1px 6px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
   .row { display: flex; gap: 6px; align-items: center; }
   .wrap { flex-wrap: wrap; }
   .end { justify-content: flex-end; }
   .grow { flex: 1; }
   .bad { color: var(--bad-text, var(--bad)); }
-  h4 { margin: 10px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  h4 { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
   h4 .sub { text-transform: none; letter-spacing: 0; font-weight: 400; }
   .joinsel { width: auto; margin-left: 8px; text-transform: none; font-size: 12px; padding: 2px 6px; }
   .editor { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--r-sm); align-content: start; }
@@ -564,7 +564,7 @@
   .templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
   .tpl { display: grid; gap: 2px; justify-items: start; text-align: left; white-space: normal; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); }
   .tpl:hover { border-color: var(--accent); }
-  .errbadge { display: inline-block; font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 8px; color: var(--bad-text, var(--bad)); border: 1px solid currentColor; vertical-align: 1px; }
+  .errbadge { display: inline-block; font-size: 12px; font-weight: 600; padding: 0 6px; border-radius: 8px; color: var(--bad-text, var(--bad)); border: 1px solid currentColor; vertical-align: 1px; }
   /* Shared by the blocks of both views. */
   :global(.wf-fields) { display: grid; gap: 6px; }
   :global(.wf-row) { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -583,7 +583,7 @@
   :global(.wf-n) { font-size: 12px; color: var(--muted); }
   :global(.wf-branches) { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
   :global(.wf-branch) { display: grid; gap: 6px; padding: 8px; border-radius: var(--r-sm); border: 1px dashed var(--border); }
-  :global(.wf-blabel) { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  :global(.wf-blabel) { font-size: 12px; color: var(--muted); }
   @media (max-width: 640px) {
     .rule { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "sw name" ". body" "act act"; }
   }

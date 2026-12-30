@@ -169,7 +169,7 @@
 <style>
   .uptime { display: grid; gap: 12px; }
   .head { display: flex; align-items: center; gap: 8px; min-height: 30px; }
-  .title { background: none; border: 0; padding: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .title { background: none; border: 0; padding: 0; font-size: 13px; color: var(--muted); font-weight: 600; display: flex; gap: 8px; align-items: center; }
   .chev { width: 10px; }
   .sum { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12px; padding: 1px 8px; border-radius: var(--r-xs); background: var(--surface-2); }
   .bell { width: 30px; height: 30px; padding: 0; color: var(--muted); flex: none; margin-left: auto; }
