@@ -46,7 +46,7 @@ Tags become groups; tiles without a tag go to the group “Heimdall”. Services
   ![Info blocks: clock, weather, status, countdown and a note next to the groups](images/info-blocks.webp)
 - **New blocks:** system values (CPU, memory, storage as rings), photo frame (your own pictures or an album from Immich or PhotoPrism) and heatmap (a recorded value by weekday and hour).
 - **Templates and sharing:** while arranging, **▤ Templates** applies a ready-made page. There you can also save the layout as a file and load one – without tiles, texts, places or pictures. **↶ ↷** (Ctrl+Z, Ctrl+Y) takes steps back.
-- **Wall tablet:** Settings → Wall tablet turns this one browser into a wall screen: keep the screen on (https or localhost only), night mode with a dimmed clock, darkening, and a screen saver with clock, weather and pictures.
+- **Wall tablet:** Settings → This device turns this one browser into a wall screen: keep the screen on (https or localhost only), night mode with a dimmed clock, darkening, and a screen saver with clock, weather and pictures.
 
 - **Charts**: tiles such as Hivornet, Proxmox and Speedtest Tracker show charts that Heimdeck draws itself – no Grafana needed. Hover or tap for the values; *Choose live data* in the tile editor can hide them. On a freely arranged page **+ Block → Chart** shows one of them as large as you like. Numbers of your own (temperatures, power, counters …) go to a **Data source** tile: scripts, Home Assistant, Node-RED or Telegraf send them to its address, and it shows the newest values and a chart. And any number of any tile can get a history: in the tile editor under *Choose live data*, 📈 next to a value makes Heimdeck record it every five minutes (kept 90 days) and show the last 24 hours as a chart – also for services that keep no history themselves.
 
@@ -171,7 +171,7 @@ Heimdeck can talk to an AI of your choice – any server with an OpenAI-compatib
 
 - Open the chat with ✨ in the search field, with `K`, or from the search window: *Ask <name>* (or Shift+Enter) asks about what you just searched – the visible hits from your own services go along as context, and the answer names the service it took something from.
 - **Files**: add them with 📎, by dragging or pasting – text, Markdown, CSV, JSON, PDF, Word (`.docx`) and pictures. Ask the AI to summarize, translate or rewrite them; answers and code blocks can be copied or saved as a file. Scanned PDFs without text go along as pictures of their first pages, which only models that can see understand.
-- **Dashboard** 📋 (when the admin allows it): the AI gets what your tiles show right now – values, lists, warnings, unreachable services, camera events – and can answer questions like “Is anything down?” or “How much space is left on the NAS?”. Only tiles you can see; no hidden groups, no values you hid on a tile, never settings, keys or addresses. Below the answer it says how many tiles went along.
+- **Dashboard** 📋 (when the admin allows it): the AI gets what your tiles and the info blocks of a free page (weather, notes, countdowns) show right now – values, lists, warnings, unreachable services, camera events – and can answer questions like “Is anything down?” or “How much space is left on the NAS?”. Only tiles you can see; no hidden groups, no values you hid on a tile, never settings, keys or addresses. Below the answer it says how many tiles went along.
   With *The AI asks for what it needs (tools)* (admins, below the dashboard switch) the AI gets tools instead of the whole overview: it lists your tiles, reads the ones it needs, searches your services – and can **propose an action** (pause downloads, switch a light, request a film …). It never runs one itself: the proposal appears as a button in the chat, and only your click (with the tile's usual confirmation) runs it, with the same rights as the button on the dashboard. This needs a model that can use tools (most on OpenRouter, Llama 3.1 or Qwen on Ollama); others automatically get the overview.
 - **Web** 🌐: Heimdeck searches the web for your question and gives the AI the top results; the model itself never goes online. If the search fails, the chat says why below the answer.
 - **Earlier chats** are kept in your browser, per account (up to 30, without the pictures).
@@ -287,7 +287,7 @@ Use a name from [dashboardicons.com](https://dashboardicons.com) (e.g. `jellyfin
 
 ## Backup
 
-- **Settings → Account and backup → Export** saves your dashboards, groups and tiles as a file – **without** API keys and passwords. Import it again in the same place.
+- **Settings → Account and backup → Export** saves your dashboards with their look and arrangement (also the free page with its blocks), groups, tiles, settings, workflows and what the AI remembers as a file – **without** API keys and passwords. Import it again in the same place. Not in it: uploaded pictures, and the addresses of webhook tiles (they are keys too; a restored tile gets a new one).
 - For a full backup including keys, back up the data folder (`./data` with Docker, `/var/lib/heimdeck` with the install script). It contains the database and the encryption key – keep it safe.
 
 ## Forgot your password?

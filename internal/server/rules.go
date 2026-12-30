@@ -574,8 +574,20 @@ func (s *Server) triggerHolds(user int64, key, wfKey string, tr ruleTrigger, now
 // groups. Checked on every run – a share can end, a group can be locked after
 // the workflow was saved.
 func (s *Server) ruleTileOK(user, tile int64) bool {
+	_, ok := s.readableTile(user, tile)
+	return ok
+}
+
+// readableTile is a tile the user's workflows may read; the weather blocks on
+// their page count too (they are not in the store).
+func (s *Server) readableTile(user, id int64) (store.Tile, bool) {
 	tiles, _ := s.aiTiles(s.botRequest(context.Background(), user, i18n.DE))
-	return slices.ContainsFunc(tiles, func(t store.Tile) bool { return t.ID == tile })
+	for _, t := range tiles {
+		if t.ID == id {
+			return t, true
+		}
+	}
+	return store.Tile{}, false
 }
 
 // timeDue says whether a time trigger's time passed since the last check
@@ -601,8 +613,8 @@ func (s *Server) timeDue(tr ruleTrigger, now time.Time) (time.Time, bool) {
 
 // valueHolds compares a tile's value with a limit.
 func (s *Server) valueHolds(user, tile int64, stat, op, limit, lang string) (holds bool, why, value string, ok bool) {
-	t, err := s.store.Tile(tile)
-	if err != nil || !s.ruleTileOK(user, tile) {
+	t, found := s.readableTile(user, tile)
+	if !found {
 		return
 	}
 	w, pending, err := s.widgetRecent(t, lang, 8*time.Second)

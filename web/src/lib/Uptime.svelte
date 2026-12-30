@@ -145,7 +145,7 @@
               {#if r.uptime != null}
                 <div class="pct {r.uptime < 99 ? (r.uptime < 90 ? 'bad' : 'warn') : ''}">{fmtPct(r.uptime)}</div>
                 <div class="meta">
-                  {r.avgMs ? `Ø ${r.avgMs} ms` : ''}{r.lastDown ? ` · ${t('Ausfall')} ${relDown(r.lastDown)}` : ''}
+                  {r.avgMs ? `Ø ${r.avgMs} ms` : ''}{r.lastDown ? `${r.avgMs ? ' · ' : ''}${t('Ausfall')} ${relDown(r.lastDown)}` : ''}
                 </div>
               {:else}
                 <div class="meta">{t('sammelt Daten …')}</div>

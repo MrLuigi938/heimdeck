@@ -97,7 +97,7 @@
       { id: 'wall', label: 'Dieses Gerät', icon: 'tablet' },
     ] },
     { title: 'Server', items: [
-      { id: 'users', label: 'Benutzer', icon: 'menschen' },
+      { id: 'users', label: 'Benutzerverwaltung', icon: 'menschen' },
       { id: 'network', label: 'Netzwerk und Docker', icon: 'speicher' },
       { id: 'info', label: 'Info', icon: 'info' },
     ] },

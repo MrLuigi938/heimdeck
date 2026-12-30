@@ -46,6 +46,9 @@ func (s *Server) ruleTiles(r *http.Request) []ruleTile {
 	var wg sync.WaitGroup
 	for i, t := range tiles {
 		out[i] = ruleTile{ID: t.ID, Name: t.Name, Group: groups[t.GroupID].board + " · " + groups[t.GroupID].name, Monitored: t.Monitor, Kind: t.Integration, Stats: []integrations.Stat{}, Actions: []integrations.Action{}}
+		if t.ID < 0 {
+			out[i].Group = i18n.T(lang, "Info-Block")
+		}
 		if !t.ShowWidget {
 			continue
 		}

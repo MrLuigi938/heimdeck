@@ -23,8 +23,8 @@ import (
 
 // itemHolds: something new appeared in the tile's list – or left it.
 func (s *Server) itemHolds(user int64, key, wfKey string, tr ruleTrigger, lang string) (bool, string, bool) {
-	t, err := s.store.Tile(tr.Tile)
-	if err != nil || !s.ruleTileOK(user, t.ID) {
+	t, found := s.readableTile(user, tr.Tile)
+	if !found {
 		return false, "", false
 	}
 	w, pending, err := s.widgetRecent(t, lang, 8*time.Second)

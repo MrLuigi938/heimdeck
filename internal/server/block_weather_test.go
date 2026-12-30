@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/heimdeck/heimdeck/internal/auth"
 	"github.com/heimdeck/heimdeck/internal/integrations"
@@ -72,6 +73,12 @@ func TestBlockWeather(t *testing.T) {
 	dash, n := app.dashboardContext(app.botRequest(t.Context(), users[0].ID, "en"))
 	if n != 2 || !strings.Contains(dash, "52.5, 13.4 (Weather)") || !strings.Contains(dash, "-1°") || !strings.Contains(dash, "Muell rausbringen") {
 		t.Fatalf("the AI does not see the blocks (%d): %s", n, dash)
+	}
+	// Workflows can use it like a tile's value.
+	id := weatherTile("52.5, 13.4", "°C").ID
+	w, _, _ := app.widgetRecent(weatherTile("52.5, 13.4", "°C"), "en", 5*time.Second)
+	if _, _, value, ok := app.valueHolds(users[0].ID, id, w.Stats[0].Label, "<", "50", "en"); !ok || value == "" {
+		t.Fatalf("a workflow cannot read the block's weather (%q)", value)
 	}
 	// The same place again comes from the cache (at most every ten minutes).
 	before := asked
