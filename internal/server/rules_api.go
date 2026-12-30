@@ -32,6 +32,7 @@ type ruleTile struct {
 	Stats     []integrations.Stat   `json:"stats"`
 	Actions   []integrations.Action `json:"actions"`
 	List      string                `json:"list,omitempty"` // the tile has a list (its title), for {Tile · Liste}
+	Down      bool                  `json:"down,omitempty"` // no answer right now: only what workflows use already is known
 }
 
 // ruleTiles are the tiles a workflow may use, with their current values and
@@ -81,7 +82,56 @@ func (s *Server) ruleTiles(r *http.Request) []ruleTile {
 		}()
 	}
 	wg.Wait()
+	s.knownParts(uid(r), lang, out, func(i int) bool { return access[tiles[i].GroupID].Act && s.dockerAllowed(tiles[i]) })
 	return out
+}
+
+// knownParts fills in, for tiles whose service does not answer right now, the
+// values, lists and buttons the person's workflows already use. Without them a
+// workflow could not be changed just when its service is down.
+func (s *Server) knownParts(user int64, lang string, tiles []ruleTile, mayAct func(i int) bool) {
+	byID := map[int64]int{}
+	for i, t := range tiles {
+		if len(t.Stats) == 0 && len(t.Actions) == 0 && t.List == "" {
+			byID[t.ID] = i
+		}
+	}
+	if len(byID) == 0 {
+		return
+	}
+	stat := func(tile int64, label string) {
+		i, ok := byID[tile]
+		if !ok || label == "" || slices.ContainsFunc(tiles[i].Stats, func(st integrations.Stat) bool { return st.Label == label }) {
+			return
+		}
+		tiles[i].Stats = append(tiles[i].Stats, integrations.Stat{Label: label, Value: "–"})
+		tiles[i].Down = true
+	}
+	for _, ru := range s.rulesOf(user) {
+		for _, tr := range ru.Triggers {
+			stat(tr.Tile, tr.Stat)
+			if i, ok := byID[tr.Tile]; ok && tr.Kind == "item" {
+				tiles[i].List, tiles[i].Down = i18n.T(lang, "Liste"), true
+			}
+		}
+		for _, c := range ru.Conds {
+			stat(c.Tile, c.Stat)
+		}
+		walkSteps(ru.Steps, func(a ruleAction) {
+			if a.If != nil {
+				stat(a.If.Tile, a.If.Stat)
+			}
+			i, ok := byID[a.Tile]
+			if a.Kind != "button" || !ok || !mayAct(i) || slices.ContainsFunc(tiles[i].Actions, func(x integrations.Action) bool {
+				return x.ID == a.Action && fmt.Sprint(x.Params) == fmt.Sprint(a.Params)
+			}) {
+				return
+			}
+			tiles[i].Actions = append(tiles[i].Actions, integrations.Action{ID: a.Action, Params: a.Params, Confirm: a.Confirm,
+				Label: strings.TrimSuffix(a.Label, " · "+tiles[i].Name)})
+			tiles[i].Down = true
+		})
+	}
 }
 
 func (s *Server) handleRuleTiles(w http.ResponseWriter, r *http.Request) {

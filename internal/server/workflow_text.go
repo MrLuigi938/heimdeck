@@ -251,7 +251,7 @@ func (c *ruleCheck) checkPlaceholders(text string) error {
 		if t == nil {
 			return fmt.Errorf("%s", i18n.T(c.lang, "Baustein %s: keine Kachel „%s“ – bitte den Namen wie auf dem Dashboard", m[0], name))
 		}
-		if isList(part) || isStatus(part) || len(t.Stats) == 0 {
+		if isList(part) || isStatus(part) || len(t.Stats) == 0 || t.Down {
 			continue // a tile without values right now (service down) is not held against it
 		}
 		found := false

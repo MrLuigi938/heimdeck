@@ -61,6 +61,7 @@
       <select bind:value={tr.op} class="wf-op" aria-label={t('Vergleich')}>
         <option value=">">{t('über')}</option>
         <option value="<">{t('unter')}</option>
+        <option value="=">{t('gleich')}</option>
       </select>
       <input bind:value={tr.value} placeholder="90 %" class="wf-num" aria-label={t('Grenze')} />
       <label class="wf-inline">{t('seit')} <input type="number" min="0" max="1440" bind:value={tr.for} class="wf-num" aria-label={t('Minuten')} /> {t('Min.')}</label>
