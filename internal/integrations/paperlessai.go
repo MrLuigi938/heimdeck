@@ -201,9 +201,9 @@ type paiProcessing struct {
 	Automatic bool `json:"automatic"`
 	Scanning  bool `json:"scanning"`
 	Current   []struct {
-		DocumentID int    `json:"documentId"`
-		Title      string `json:"title"`
-		Stage      string `json:"stage"`
+		DocumentID int     `json:"documentId"`
+		Title      string  `json:"title"`
+		Stage      string  `json:"stage"`
 		StartedAt  paiTime `json:"startedAt"`
 	} `json:"current"`
 	Queued           int     `json:"queued"`
@@ -212,8 +212,8 @@ type paiProcessing struct {
 	LastError        *string `json:"lastError"`
 	RateLimitedUntil paiTime `json:"rateLimitedUntil"`
 	LastProcessed    *struct {
-		DocumentID  int    `json:"documentId"`
-		Title       string `json:"title"`
+		DocumentID  int     `json:"documentId"`
+		Title       string  `json:"title"`
 		ProcessedAt paiTime `json:"processedAt"`
 	} `json:"lastProcessed"`
 	ProcessedToday int `json:"processedToday"`
@@ -430,11 +430,11 @@ func (p paperlessAI) docItem(in *Instance, id int, title, subtitle, badge string
 }
 
 type paiProblem struct {
-	DocumentID int    `json:"documentId"`
-	Title      string `json:"title"`
-	Status     string `json:"status"`
-	Reason     string `json:"reason"`
-	Attempts   int    `json:"attempts"`
+	DocumentID int     `json:"documentId"`
+	Title      string  `json:"title"`
+	Status     string  `json:"status"`
+	Reason     string  `json:"reason"`
+	Attempts   int     `json:"attempts"`
 	UpdatedAt  paiTime `json:"updatedAt"`
 }
 
@@ -472,8 +472,8 @@ func (p paperlessAI) fetchLegacy(ctx context.Context, in *Instance) (*Widget, er
 			Title      string `json:"title"`
 		} `json:"currentlyProcessing"`
 		LastProcessed *struct {
-			DocumentID  int    `json:"documentId"`
-			Title       string `json:"title"`
+			DocumentID  int     `json:"documentId"`
+			Title       string  `json:"title"`
 			ProcessedAt paiTime `json:"processed_at"`
 		} `json:"lastProcessed"`
 		ProcessedToday int  `json:"processedToday"`

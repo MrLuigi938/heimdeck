@@ -3,12 +3,13 @@
   import { t } from './i18n.svelte.js';
   import { BLOCK_TYPES, BLOCK_STYLE, blockOf, ownWeather } from './infoBlocks.js';
   import { get } from './api.js';
+  import BackgroundPicker from './BackgroundPicker.svelte';
 
   // Adding an info block (first its kind, then its options) or changing one.
   // block: the stored block, or null for a new one.
   // sources: { weather: [tiles], calendar: [tiles] } to take the data from.
   // onNewTile(integration): opens the tile editor for a new weather or calendar tile.
-  let { block = null, sources = {}, onSave, onClose, onNewTile } = $props();
+  let { block = null, sources = {}, photoTiles = [], onSave, onClose, onNewTile } = $props();
 
   // svelte-ignore state_referenced_locally
   let form = $state(block ? structuredClone($state.snapshot(blockOf(block))) : null);
@@ -52,6 +53,21 @@
       }
     };
     load();
+    return () => (stopped = true);
+  });
+
+  // A heatmap: the values the chosen tile has recorded.
+  let recorded = $state(null);
+  $effect(() => {
+    if (form?.type !== 'heatmap' || !form.tile) return;
+    const id = Number(form.tile);
+    let stopped = false;
+    recorded = null;
+    get(`/tiles/${id}/hours?days=28`).then((res) => {
+      if (stopped) return;
+      recorded = res.series || [];
+      if (recorded.length && !recorded.some((x) => x.id === form.opt.series)) form.opt.series = recorded[0].id;
+    }, () => !stopped && (recorded = []));
     return () => (stopped = true);
   });
 
@@ -126,7 +142,7 @@
               {#each list as x (x.id)}<option value={x.id}>{x.name}{x.where ? ` – ${x.where}` : ''}</option>{/each}
             </select>
           {:else}
-            <span class="help">{form.type === 'weather' ? t('Noch keine Wetter-Kachel. Sie liefert die Daten (Open-Meteo, ohne Konto) und darf in einer ausgeblendeten Gruppe liegen.') : form.type === 'chart' ? t('Noch keine Kachel mit Diagrammen – z. B. Hivornet, Proxmox, Speedtest Tracker oder eine Datenquelle für eigene Werte.') : t('Noch keine Kalender-Kachel. Sie liefert die Termine und darf in einer ausgeblendeten Gruppe liegen.')}</span>
+            <span class="help">{form.type === 'system' ? t('Noch keine passende Kachel – z. B. System, Proxmox, openmediavault oder OPNsense.') : form.type === 'heatmap' ? t('Noch keine Kachel mit aufgezeichneten Werten. Im Kachel-Editor unter „Live-Daten auswählen“ lässt sich für jede Zahl der Verlauf einschalten.') : form.type === 'weather' ? t('Noch keine Wetter-Kachel. Sie liefert die Daten (Open-Meteo, ohne Konto) und darf in einer ausgeblendeten Gruppe liegen.') : form.type === 'chart' ? t('Noch keine Kachel mit Diagrammen – z. B. Hivornet, Proxmox, Speedtest Tracker oder eine Datenquelle für eigene Werte.') : t('Noch keine Kalender-Kachel. Sie liefert die Termine und darf in einer ausgeblendeten Gruppe liegen.')}</span>
           {/if}
           {#if form.type === 'chart'}
             {#if list.length}
@@ -136,7 +152,15 @@
               </select>
               {#if charts && !charts.length}<span class="help">{t('Diese Kachel liefert gerade keine Diagramme.')}</span>{/if}
             {/if}
-          {:else if onNewTile}<button type="button" class="small new-tile" onclick={() => onNewTile(def.source)}>+ {t('Neue {name}-Kachel', { name: t(SOURCE_NAME[def.source]) })}</button>{/if}
+          {:else if form.type === 'heatmap'}
+            {#if list.length}
+              <select bind:value={form.opt.series} aria-label={t('Wert')} disabled={!recorded?.length}>
+                {#if recorded === null}<option value={form.opt.series}>{t('Lade …')}</option>{/if}
+                {#each recorded || [] as r (r.id)}<option value={r.id}>{r.label}</option>{/each}
+              </select>
+              {#if recorded && !recorded.length}<span class="help">{t('Diese Kachel hat noch nichts aufgezeichnet. Der erste Wert kommt nach etwa fünf Minuten.')}</span>{/if}
+            {/if}
+          {:else if onNewTile && SOURCE_NAME[def.source]}<button type="button" class="small new-tile" onclick={() => onNewTile(def.source)}>+ {t('Neue {name}-Kachel', { name: t(SOURCE_NAME[def.source]) })}</button>{/if}
         </label>
       {/if}
 
@@ -202,6 +226,23 @@
           <label class="field"><span>{t('Fortschritt ab')} <span class="opt">({t('optional')})</span></span><input type="date" bind:value={form.opt.start} />
             <span class="help">{t('Mit einem Startdatum zeigt ein Balken, wie viel der Wartezeit schon um ist.')}</span></label>
         {/if}
+      {:else if form.type === 'system'}
+        <label class="check"><input type="checkbox" bind:checked={form.opt.rest} /> {t('Weitere Werte zeigen (wenn Platz ist)')}</label>
+      {:else if form.type === 'heatmap'}
+        <label class="field"><span>{t('Zeitraum')}</span>
+          <select bind:value={form.opt.days}>
+            {#each [7, 28, 90] as d (d)}<option value={d}>{t('{n} Tage', { n: d })}</option>{/each}
+          </select>
+          <span class="help">{t('Jedes Feld ist der Durchschnitt einer Stunde an diesem Wochentag.')}</span>
+        </label>
+      {:else if form.type === 'photo'}
+        <div class="field"><span>{t('Bilder')}</span><BackgroundPicker value={form.opt.pictures} {photoTiles} compact onChange={(v) => (form.opt.pictures = v)} /></div>
+        <label class="field"><span>{t('Wechsel')}</span>
+          <select bind:value={form.opt.every}>
+            {#each [[10, '10 Sekunden'], [30, '30 Sekunden'], [60, 'jede Minute'], [300, 'alle 5 Minuten'], [900, 'alle 15 Minuten'], [3600, 'jede Stunde']] as [v, l] (v)}<option value={v}>{t(l)}</option>{/each}
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" bind:checked={form.opt.zoom} /> {t('Langsam ins Bild hineinfahren')}</label>
       {:else if form.type === 'jumpbar'}
         <p class="help">{t('Zeigt die Gruppen dieser Seite; ein Klick springt hin, die Gruppe, in der du gerade bist, ist markiert. Ist in den Einstellungen unter Allgemein „Sprungleiste“ angehakt, bleibt sie beim Scrollen oben stehen.')}</p>
       {:else if form.type === 'status'}
@@ -219,6 +260,7 @@
             {/each}
           </div>
         </div>
+        {#if form.type !== 'photo'}
         <div class="field"><span>{t('Schriftgröße')}</span>
           <div class="seg">
             {#each [[0.8, 'Kleiner'], [1, 'Passend'], [1.2, 'Größer'], [1.45, 'Groß']] as [v, l] (v)}
@@ -226,7 +268,8 @@
             {/each}
           </div>
         </div>
-        {#if form.type !== 'weather' && form.type !== 'agenda'}
+        {/if}
+        {#if !['weather', 'agenda', 'photo', 'system', 'heatmap'].includes(form.type)}
           <div class="field"><span>{t('Ausrichtung')}</span>
             <div class="seg">
               {#each [['', 'Passend'], ['left', 'Linksbündig'], ['center', 'Zentriert'], ['right', 'Rechtsbündig']] as [v, l] (v)}
@@ -235,10 +278,10 @@
             </div>
           </div>
         {/if}
-        <div class="row accent">
+        {#if form.type !== 'photo'}<div class="row accent">
           <label class="check"><input type="checkbox" checked={!!form.style.accent} onchange={(e) => (form.style.accent = e.currentTarget.checked ? '#5b8cff' : '')} /> {t('Eigene Akzentfarbe')}</label>
           {#if form.style.accent}<input type="color" bind:value={form.style.accent} aria-label={t('Akzentfarbe')} />{/if}
-        </div>
+        </div>{/if}
         <label class="check"><input type="checkbox" bind:checked={form.style.phone} /> {t('Auf dem Handy zeigen')}</label>
         <span class="help">{t('Auf dem Handy stehen die Blöcke untereinander über den Gruppen – z. B. eine große Überschrift dort lieber weglassen.')}</span>
       </fieldset>

@@ -33,9 +33,15 @@
   import InfoBlock from './InfoBlock.svelte';
   import JumpBarBlock from './JumpBarBlock.svelte';
   import BlockEditor from './BlockEditor.svelte';
-  import { BLOCK_TYPES, HIDEABLE, CHART_SOURCES, blockOf, newBlockId, textRows } from './infoBlocks.js';
+  import LayoutDialog from './LayoutDialog.svelte';
+  import WallMode from './WallMode.svelte';
+  import { wall } from './wall.svelte.js';
+  import { undoStack } from './undo.svelte.js';
+  import { applyTemplate, shareLayout, tighten } from './pageTemplates.js';
+  import { BLOCK_TYPES, HIDEABLE, CHART_SOURCES, SYSTEM_SOURCES, blockOf, newBlockId, textRows } from './infoBlocks.js';
   import { confirmDialog } from './dialog.svelte.js';
-  import { onDestroy, tick } from 'svelte';
+  import { offerForget } from './forget.js';
+  import { onDestroy, tick, untrack } from 'svelte';
 
   let data = $state(null);
   let status = $state({});
@@ -574,6 +580,7 @@
       return;
     }
     clearTimeout(logoutTimer);
+    await offerForget();
     try {
       await post('/logout');
     } finally {
@@ -633,9 +640,36 @@
     saveLayout();
   }
 
+  // Keyboard: the arrow keys move the focused tile within its group.
+  async function keyMove(e, tile, group) {
+    if (e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey) return;
+    const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    const list = group.tiles;
+    const i = list.findIndex((x) => x.id === tile.id);
+    const to = i + d;
+    if (i < 0 || to < 0 || to >= list.length) return;
+    list.splice(to, 0, ...list.splice(i, 1));
+    saveLayoutSoon();
+    await tick();
+    el.focus(); // moving it in the page takes the focus away
+    el.scrollIntoView({ block: 'nearest' });
+  }
+  let layoutTimer;
+  function saveLayoutSoon() {
+    clearTimeout(layoutTimer);
+    layoutTimer = setTimeout(saveLayout, 500);
+  }
+
   function dragPropsFor(tile, group) {
     if (!editMode) return {};
     return {
+      tabindex: 0,
+      role: 'group',
+      'aria-label': t('{name}, Platz {n} von {m} – mit den Pfeiltasten verschieben', { name: tile.name, n: group.tiles.findIndex((x) => x.id === tile.id) + 1, m: group.tiles.length }),
+      onkeydown: (e) => keyMove(e, tile, group),
       draggable: 'true',
       ondragstart: (e) => {
         dragging = tile.id;
@@ -827,13 +861,15 @@
   // ---- info blocks ----
   // Tiles an info block can take its data from (open groups only).
   let blockSources = $derived.by(() => {
-    const out = { weather: [], calendar: [], chart: [] };
+    const out = { weather: [], calendar: [], chart: [], system: [], heatmap: [] };
     for (const g of data?.groups || []) {
       if (g.locked) continue;
       const bname = boards.find((b) => b.id === g.boardId)?.name || '';
       for (const x of g.tiles) {
         const entry = { id: x.id, name: x.name, where: `${t(bname)} › ${g.name}` };
-        if (out[x.integration]) out[x.integration].push(entry);
+        if (x.integration === 'weather' || x.integration === 'calendar') out[x.integration].push(entry);
+        if (SYSTEM_SOURCES.includes(x.integration)) out.system.push(entry);
+        if (x.integration === 'datasource' || x.integration === 'smartmeter' || x.hide?.some((h) => h.startsWith('~rec:'))) out.heatmap.push(entry);
         // Tiles with charts of their own, and any tile that records a value's history.
         if (CHART_SOURCES.includes(x.integration) || x.hide?.some((h) => h.startsWith('~rec:'))) out.chart.push(entry);
       }
@@ -926,6 +962,7 @@
     // Measure the page as it is shown, so the fixed rows while arranging cut nothing off.
     if (pageGrid) draft.layout[device] = pageGrid.fitted();
     arrangedBefore = JSON.stringify(draft);
+    steps.reset();
     arranging = true;
   }
   function changePositions(positions) {
@@ -976,6 +1013,55 @@
     }
   }
   let arrangedBefore = '';
+
+  // ---- undo and redo while arranging: every change to the draft is a step ----
+  const steps = undoStack();
+  $effect(() => {
+    if (!arranging || !draft) return;
+    const s = JSON.stringify(draft);
+    untrack(() => steps.note(s));
+  });
+  function stepTo(s) {
+    if (s) draft = JSON.parse(s);
+    if (!draft?.layout.hidden?.length) hiddenMenu = false;
+  }
+  function arrangeKeys(e) {
+    if (!arranging || blockEdit || layoutDialog || blocked(e, true)) return;
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k !== 'z' && k !== 'y') return;
+    e.preventDefault();
+    stepTo(k === 'y' || e.shiftKey ? steps.redo() : steps.undo());
+  }
+
+  // ---- this device as a screen on the wall ----
+  // Its weather: the block on the page, otherwise the first weather tile. Its
+  // pictures: the photo frame's, otherwise the background's (a light has none).
+  let wallWeather = $derived(infoBlocks.find((x) => x.block.type === 'weather')?.block || (displayWeather ? { type: 'weather', tile: displayWeather.id } : null));
+  let wallPictures = $derived(infoBlocks.find((x) => x.block.type === 'photo' && x.block.opt.pictures)?.block.opt.pictures || board?.background || settings.background || '');
+
+  // ---- templates and shared layouts ----
+  let layoutDialog = $state(false);
+  const groupOrder = () => [...boardGroups].sort((a, b) => readingOrder(pagePositions)('g' + a.id, 'g' + b.id)).map((g) => g.id);
+  async function useTemplate(tpl, shared) {
+    layoutDialog = false;
+    const layout = applyTemplate(tpl, { groupIds: groupOrder(), current: clone(draft.layout), sources: blockSources, keepEmpty: shared });
+    if (!layout[device]) layout[device] = clone(layout.desktop);
+    arranging = false; // one step, not two: measured first, then shown for arranging
+    draft = { ...draft, layout };
+    await tick();
+    if (pageGrid) draft.layout[device] = tighten(layout[device], pageGrid.fitted());
+    arranging = true;
+    scrollTo({ top: 0 });
+  }
+  function exportLayout() {
+    const out = shareLayout(clone(draft.layout), groupOrder(), t(board?.name || ''));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
+    a.download = 'heimdeck-layout.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
   async function cancelArrange() {
     if (JSON.stringify(draft) !== arrangedBefore &&
       !(await confirmDialog(t('Die neue Anordnung ist noch nicht gespeichert.'), { title: t('Änderungen verwerfen?'), confirmLabel: t('Verwerfen'), danger: true }))) return;
@@ -1021,7 +1107,7 @@
   }
 </script>
 
-<svelte:window onclick={(e) => boardMenu && !e.target.closest('.boards') && (boardMenu = false)} onkeydown={onShortcut} onscroll={onPageScroll} onresize={onPageScroll} />
+<svelte:window onclick={(e) => boardMenu && !e.target.closest('.boards') && (boardMenu = false)} onkeydown={(e) => { arrangeKeys(e); onShortcut(e); }} onscroll={onPageScroll} onresize={onPageScroll} />
 
 {#if data}
   <div class="page width-{pageWidth}" class:display bind:this={pageEl} onclickcapture={keepOnDisplay} class:jb-sticky={hasJumpBlock && jumpSticky} style:--jump-h={showJumpBar ? `${jumpBarHeight}px` : hasJumpBlock && jumpSticky ? `${blockBarHeight}px` : null}>
@@ -1183,6 +1269,11 @@
         {#if draft.scope === 'board' && ownBoards.length > 1}
           <button class="small" onclick={useForAll} title={t('Dieses Layout für alle Dashboards übernehmen')}>{t('Für alle übernehmen')}</button>
         {/if}
+        <div class="seg" role="group" aria-label={t('Rückgängig und wiederholen')}>
+          <button class="small" onclick={() => stepTo(steps.undo())} disabled={!steps.canUndo} title="{t('Rückgängig')} (Strg+Z)" aria-label={t('Rückgängig')}>↶</button>
+          <button class="small" onclick={() => stepTo(steps.redo())} disabled={!steps.canRedo} title="{t('Wiederholen')} (Strg+Y)" aria-label={t('Wiederholen')}>↷</button>
+        </div>
+        <button class="small" onclick={() => (layoutDialog = true)} title={t('Fertige Seiten übernehmen, Layouts sichern und laden')}>▤ {t('Vorlagen')}</button>
         <button class="small" onclick={() => (blockEdit = { id: '' })} title={t('Uhr, Wetter, Status, Termine, Text oder Countdown auf die Seite legen')}>+ {t('Block')}</button>
         {#if draft.layout.hidden?.length}
           <div class="hidden-parts">
@@ -1393,8 +1484,14 @@
       </div>
     {/if}
   {/if}
+  {#if wall.on && !display}
+    <WallMode page={pageEl} weather={wallWeather} source={tileById[wallWeather?.tile] || null} pictures={wallPictures} busy={arranging || editMode || !!editing || !!editingGroup} />
+  {/if}
+  {#if layoutDialog && draft}
+    <LayoutDialog onUse={useTemplate} onExport={exportLayout} onClose={() => (layoutDialog = false)} />
+  {/if}
   {#if blockEdit && draft}
-    <BlockEditor block={blockEdit.id ? draft.layout.blocks?.[blockEdit.id] : null} sources={blockSources} onSave={saveBlock} onClose={() => (blockEdit = null)}
+    <BlockEditor block={blockEdit.id ? draft.layout.blocks?.[blockEdit.id] : null} sources={blockSources} {photoTiles} onSave={saveBlock} onClose={() => (blockEdit = null)}
       onNewTile={readOnly ? null : newSourceTile} />
   {/if}
   {#if editing}
@@ -1555,7 +1652,7 @@
   .fit-board .board-btn { width: 100%; height: var(--bh); font-size: calc(var(--bh) * .4); padding: 0 calc(var(--bh) * .4); gap: calc(var(--bh) * .2); justify-content: flex-start; }
   .fit-board .caret { margin-left: auto; font-size: .7em; }
   .arrangebar { position: sticky; top: 8px; z-index: 40; background: var(--surface-solid); border-color: var(--accent); }
-  .arrange-text { display: grid; gap: 2px; }
+  .arrange-text { display: grid; gap: 2px; flex: 1 1 260px; min-width: 0; }
   .arrange-text .muted { font-size: 12.5px; }
   .seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--r-sm); overflow: hidden; }
   .seg button { border: 0; border-radius: 0; }

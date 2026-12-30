@@ -119,19 +119,8 @@ func (s *Server) withHistory(w *integrations.Widget, t store.Tile, lang string) 
 			Series: []integrations.ChartSeries{{Name: label}}}
 		// Bytes and units as the value shows them now. Power and energy are
 		// stored in W and Wh, whatever unit the tile showed at the time.
-		factor := 1.0
-		for _, st := range w.Stats {
-			if st.Label == label || st.Label == k {
-				if q, ok := parseQuantity(st.Value, lang); ok && q.bytes {
-					c.Bytes = true
-				} else if m := numUnitRe.FindStringSubmatch(st.Value); m != nil {
-					c.Unit = strings.TrimSpace(m[2])
-					if q.unit != "" {
-						factor = q.factor
-					}
-				}
-			}
-		}
+		var factor float64
+		c.Unit, c.Bytes, factor = shownUnit(w, label, k, lang)
 		for _, p := range list {
 			c.Times = append(c.Times, p.T)
 			c.Series[0].Values = append(c.Series[0].Values, p.Value/factor)

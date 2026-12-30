@@ -5,6 +5,7 @@
   import { get, put, post } from './api.js';
   import { toast } from './toast.svelte.js';
   import { t } from './i18n.svelte.js';
+  import LoadError from './LoadError.svelte';
 
   let { onSaved = () => {} } = $props();
 
@@ -20,7 +21,9 @@
   let searxBusy = $state(false);
   let searxResult = $state(null);
 
+  let failed = $state('');
   async function load() {
+    failed = '';
     try {
       const res = await get('/ai');
       cfg = { url: '', model: '', label: '', searxUrl: '', ...res.config };
@@ -29,7 +32,7 @@
       webKeySet = res.webKeySet;
       webSaved = cfg.webSearch;
     } catch (e) {
-      toast(e.message, 'bad');
+      failed = e.message;
     }
   }
   load();
@@ -134,6 +137,7 @@
   }
 </script>
 
+{#if failed && !cfg}<LoadError message={failed} onRetry={load} />{/if}
 {#if cfg}
   <form class="ai" onsubmit={save} onchange={scheduleSave}>
     <p class="help">{t('Mit einer KI lassen sich Fragen direkt im Suchfenster stellen – die Treffer aus deinen Diensten gehen als Kontext mit. Es geht jede Schnittstelle im OpenAI-Format: selbst gehostet (Ollama, LM Studio, LocalAI) oder per API (OpenAI, OpenRouter, Mistral …).')}</p>

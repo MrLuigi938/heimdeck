@@ -5,6 +5,7 @@
   import { detectLocal } from './network.svelte.js';
   import { t, i18n, setLang } from './i18n.svelte.js';
   import { confirmDialog, promptDialog } from './dialog.svelte.js';
+  import { offerForget } from './forget.js';
   import BackgroundPicker from './BackgroundPicker.svelte';
   import { parseBackgrounds, ROTATE_CHOICES, splitBackground, joinBackground, backgroundImages } from './backgrounds.js';
   import LiveBackground from './LiveBackground.svelte';
@@ -21,6 +22,7 @@
   import Users from './Users.svelte';
   import AiSettings from './AiSettings.svelte';
   import Shares from './Shares.svelte';
+  import WallSettings from './WallSettings.svelte';
   import Rules from './Rules.svelte';
 
   // section: the area to open first, e.g. "notify".
@@ -88,6 +90,7 @@
     { id: 'look', label: 'Aussehen', icon: '🎨' },
     { id: 'boards', label: 'Dashboards', icon: '🗂️' },
     { id: 'search', label: 'Suche', icon: '🔍' },
+    { id: 'wall', label: 'Wand-Tablet', icon: '🖼️' },
     { id: 'network', label: 'Netzwerk und Docker', icon: '🏠', admin: true },
     { id: 'notify', label: 'Benachrichtigungen', icon: '🔔' },
     { id: 'auto', label: 'Automationen', icon: '⚡' },
@@ -540,6 +543,7 @@
   }
 
   async function logout() {
+    await offerForget();
     try {
       await post('/logout');
       location.reload();
@@ -964,6 +968,10 @@
           </label>
         {/if}
         <p class="help">{t('Die Suche oben findet deine Kacheln sofort und fragt im Hintergrund alle Dienste, die suchen können (z. B. Jellyfin, Paperless). Enter öffnet den ersten Treffer oder sucht im Web.')}</p>
+      </section>
+
+      <section hidden={current !== 'wall'} bind:this={sectionEls.wall}>
+        <WallSettings />
       </section>
 
       {#if admin}

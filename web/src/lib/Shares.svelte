@@ -5,6 +5,7 @@
   import { get, put, del, post } from './api.js';
   import { toast } from './toast.svelte.js';
   import { t } from './i18n.svelte.js';
+  import LoadError from './LoadError.svelte';
   import { confirmDialog } from './dialog.svelte.js';
 
   let { boards = [], groups = [], onSaved, onSwitchBoard, onClose } = $props();
@@ -19,7 +20,9 @@
   // Sharing single groups of one dashboard: which groups, with whom, buttons or not.
   let groupPick = $state({ board: 0, groups: [], user: 0, actions: false });
 
+  let failed = $state('');
   async function load() {
+    failed = '';
     try {
       const [p, s] = await Promise.all([get('/people'), get('/shares')]);
       people = p;
@@ -29,7 +32,8 @@
       groupsOut = s.groupsOutgoing || [];
       loaded = true;
     } catch (e) {
-      toast(e.message, 'bad');
+      failed = e.message;
+      if (loaded) toast(e.message, 'bad'); // what is shown stays
     }
   }
   load();
@@ -147,6 +151,7 @@
 
 <svelte:window onclick={(e) => picking && !e.target.closest('.pick') && (picking = 0)} />
 
+{#if failed && !loaded}<LoadError message={failed} onRetry={load} />{/if}
 {#if loaded}
   {#if incoming.length}
     <h3>{t('Mit dir geteilt')}</h3>

@@ -62,6 +62,7 @@
   let win;
   let results = $state([]);
   let loading = $state(false);
+  let searchError = $state(''); // the services could not be asked at all
   let input;
   let timer;
   let seq = 0;
@@ -130,6 +131,7 @@
     open = true;
     clearTimeout(timer);
     seq++; // an answer still under way is for the old text
+    searchError = '';
     const term = parsed.term;
     if (term.length < 2 || !hasSearchServices) {
       results = [];
@@ -142,8 +144,11 @@
       try {
         const res = await get('/search?q=' + encodeURIComponent(term) + (boardId ? '&board=' + boardId : ''));
         if (my === seq) results = res;
-      } catch {
-        if (my === seq) results = [];
+      } catch (e) {
+        if (my === seq) {
+          results = [];
+          searchError = e.message;
+        }
       }
       if (my === seq) loading = false;
     }, 350);
@@ -362,6 +367,8 @@
 
       {#if loading}
         <div class="section muted">{t('Suche in deinen Diensten …')}</div>
+      {:else if searchError}
+        <div class="none err" role="alert">⚠ {t('Die Suche in deinen Diensten ist fehlgeschlagen')}: {searchError}</div>
       {:else if noHits.length}
         <div class="none">{t('Keine Treffer in')}: {noHits.join(', ')}</div>
       {/if}
@@ -415,6 +422,9 @@
           <div class="col pending"><div class="col-head muted">{t('Suche in deinen Diensten …')}</div></div>
         {/if}
       </div>
+      {#if searchError}
+        <div class="none err" role="alert">⚠ {t('Die Suche in deinen Diensten ist fehlgeschlagen')}: {searchError}</div>
+      {/if}
       {#if !loading && noHits.length}
         <div class="none">{t('Keine Treffer in')}: {noHits.join(', ')}</div>
       {/if}
@@ -425,7 +435,7 @@
 {/if}
 
 {#if windowOpen}
-  <SearchWindow bind:this={win} bind:q {ai} onAskAI={(question, hits) => { reset(); onAskAI?.(question, hits); }} {anchored} {input} {parsed} {tileHits} {groupHits} sections={onJump ? sections : []} {groups} {loading} {noHits} {tileById} {defs} {tiles} {local} {newTab} {recent} {hasSearchServices}
+  <SearchWindow bind:this={win} bind:q {ai} onAskAI={(question, hits) => { reset(); onAskAI?.(question, hits); }} {anchored} {input} {parsed} {tileHits} {groupHits} sections={onJump ? sections : []} {groups} {loading} {searchError} {noHits} {tileById} {defs} {tiles} {local} {newTab} {recent} {hasSearchServices}
     {onInput} {makeAction} {webSearch} {openUrl} onJump={jump} onForget={forget} onClose={() => reset()}
     {shortOffer} link={pasted} onShorten={shorten} />
 {/if}

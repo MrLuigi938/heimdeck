@@ -4,6 +4,7 @@
   import { get, post, put, del } from './api.js';
   import { toast } from './toast.svelte.js';
   import { t, i18n } from './i18n.svelte.js';
+  import LoadError from './LoadError.svelte';
   import { confirmDialog, promptDialog } from './dialog.svelte.js';
   import Sso from './Sso.svelte';
 
@@ -17,7 +18,9 @@
   let inviteExternal = $state(false); // the next invitation makes an external account
   let link = $state(''); // the invitation link just created – shown only once
 
+  let failed = $state('');
   async function load() {
+    failed = '';
     try {
       const res = await get('/users');
       users = res.users;
@@ -26,7 +29,8 @@
       main = res.main;
       loaded = true;
     } catch (e) {
-      toast(e.message, 'bad');
+      failed = e.message;
+      if (loaded) toast(e.message, 'bad'); // what is shown stays
     }
   }
   load();
@@ -108,6 +112,7 @@
 <h3>{t('Benutzerverwaltung')}</h3>
 <p class="help">{t('Jeder Benutzer hat eigene Dashboards, eigene Einstellungen und bekommt die Meldungen zu seinen Kacheln. Die Dashboards der anderen sieht niemand – auch du als Admin nicht –, außer sie werden geteilt.')}</p>
 
+{#if failed && !loaded}<LoadError message={failed} onRetry={load} />{/if}
 {#if loaded}
   <div class="users">
     {#each users as u (u.id)}

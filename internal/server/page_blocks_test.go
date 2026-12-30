@@ -28,7 +28,7 @@ func TestPageLayoutBlocks(t *testing.T) {
 	luis.call("POST", "/api/setup", map[string]string{"username": "luis", "password": "admin-pw-123", "language": "en"})
 
 	good := `{"all":{"mode":"free","hidden":["title","tools"],"blocks":{"i1a":{"type":"clock","opt":{"face":"analog","seconds":true}},` +
-		`"i2b":{"type":"weather","tile":7,"opt":{"mood":true},"style":{"bg":"glass","scale":1.2}}},"desktop":{"i1a":{"x":0,"y":0,"w":4,"h":4}}}}`
+		`"i3c":{"type":"photo","opt":{"pictures":"builtin:deck","every":60}},"i4d":{"type":"system","tile":3},"i5e":{"type":"heatmap","tile":3,"opt":{"days":28}},"i2b":{"type":"weather","tile":7,"opt":{"mood":true},"style":{"bg":"glass","scale":1.2}}},"desktop":{"i1a":{"x":0,"y":0,"w":4,"h":4}}}}`
 	if code, body := luis.call("PUT", "/api/settings", map[string]string{"pageLayout": good}); code != 200 {
 		t.Fatalf("saving blocks: %d %s", code, body)
 	}

@@ -111,3 +111,70 @@ func (s *Store) PrunePoints(before time.Time) error {
 	_, err := s.db.Exec(`DELETE FROM points WHERE tile_id NOT IN (SELECT id FROM tiles)`)
 	return err
 }
+
+// SeriesNames lists the series a tile has values of since a time.
+func (s *Store) SeriesNames(tileID int64, since time.Time) ([]string, error) {
+	rows, err := s.db.Query(`SELECT DISTINCT name FROM points WHERE tile_id = ? AND ts >= ? ORDER BY name`, tileID, since.UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
+}
+
+const hourMs = int64(time.Hour / time.Millisecond)
+
+// HourlyAverages returns the average of a series per full hour, oldest first.
+func (s *Store) HourlyAverages(tileID int64, name string, since time.Time) ([]Point, error) {
+	return s.points(`SELECT name, ts / 3600000 * 3600000 AS hour, AVG(value) FROM points
+		WHERE tile_id = ? AND name = ? AND ts >= ? GROUP BY hour ORDER BY hour`, tileID, name, since.UnixMilli())
+}
+
+// HourlyGrowth returns how much a counter (a meter) grew per full hour. Gaps
+// of more than three hours and a counter that starts over count for nothing,
+// and the hour still running is left out.
+func (s *Store) HourlyGrowth(tileID int64, name string, since, now time.Time) ([]Point, error) {
+	pts, err := s.points(`SELECT name, ts, value FROM points WHERE tile_id = ? AND name = ? AND ts >= ? ORDER BY ts`, tileID, name, since.UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	var out []Point
+	for i := 1; i < len(pts); i++ {
+		a, b := pts[i-1], pts[i]
+		hour := a.T / hourMs * hourMs
+		if b.T-a.T > 3*hourMs || b.Value < a.Value || hour == now.UnixMilli()/hourMs*hourMs {
+			continue
+		}
+		if n := len(out); n > 0 && out[n-1].T == hour {
+			out[n-1].Value += b.Value - a.Value
+		} else {
+			out = append(out, Point{Name: name, T: hour, Value: b.Value - a.Value})
+		}
+	}
+	return out, nil
+}
+
+func (s *Store) points(query string, args ...any) ([]Point, error) {
+	rows, err := s.db.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Point
+	for rows.Next() {
+		var p Point
+		if err := rows.Scan(&p.Name, &p.T, &p.Value); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}

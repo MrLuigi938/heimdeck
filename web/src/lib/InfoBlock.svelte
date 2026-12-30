@@ -9,6 +9,9 @@
   import TextBlock from './TextBlock.svelte';
   import CountdownBlock from './CountdownBlock.svelte';
   import Chart from './Chart.svelte';
+  import SystemBlock from './SystemBlock.svelte';
+  import PhotoFrame from './PhotoFrame.svelte';
+  import HeatmapBlock from './HeatmapBlock.svelte';
 
   // One info block on the page. It keeps the size the grid gives it – the
   // content scales with that size (container units) and is cut off inside
@@ -27,7 +30,8 @@
   let error = $state('');
   let loaded = $state(false);
   $effect(() => {
-    if (!def?.source || (own ? !block.opt.place : !source)) return;
+    // The heatmap fetches its own values.
+    if (!def?.source || block.type === 'heatmap' || (own ? !block.opt.place : !source)) return;
     const path = own ? `/blocks/weather?${new URLSearchParams({ place: block.opt.place, units: block.opt.units || '°C' })}` : `/tiles/${source.id}/widget`;
     i18n.lang;
     let stopped = false;
@@ -73,6 +77,14 @@
     <TextBlock opt={block.opt} {shape} />
   {:else if block.type === 'countdown'}
     <CountdownBlock opt={block.opt} {shape} />
+  {:else if block.type === 'photo'}
+    {#snippet noPhoto()}
+      <div class="hint">
+        <span>{def.icon} {block.opt.pictures ? t('Die Bilder ließen sich nicht laden.') : t('Wähle Bilder oder ein Album für den Foto-Rahmen.')}</span>
+        {#if onSetup}<button type="button" class="small" onclick={onSetup}>{t('Einrichten')}</button>{/if}
+      </div>
+    {/snippet}
+    <PhotoFrame pictures={block.opt.pictures} every={block.opt.every} zoom={block.opt.zoom} empty={noPhoto} />
   {:else if own && !block.opt.place}
     <div class="hint">
       <span>{def.icon} {t('Gib einen Ort für das Wetter an.')}</span>
@@ -80,15 +92,19 @@
     </div>
   {:else if def?.source && !source && !own}
     <div class="hint">
-      <span>{def.icon} {block.type === 'weather' ? t('Wähle eine Wetter-Kachel als Quelle.') : block.type === 'chart' ? t('Wähle eine Kachel mit Diagrammen als Quelle.') : t('Wähle eine Kalender-Kachel als Quelle.')}</span>
+      <span>{def.icon} {block.type === 'system' ? t('Wähle eine Kachel mit Auslastungswerten als Quelle.') : block.type === 'heatmap' ? t('Wähle eine Kachel mit aufgezeichneten Werten als Quelle.') : block.type === 'weather' ? t('Wähle eine Wetter-Kachel als Quelle.') : block.type === 'chart' ? t('Wähle eine Kachel mit Diagrammen als Quelle.') : t('Wähle eine Kalender-Kachel als Quelle.')}</span>
       {#if onSetup}<button type="button" class="small" onclick={onSetup}>{t('Einrichten')}</button>{/if}
     </div>
+  {:else if block.type === 'heatmap'}
+    <HeatmapBlock {source} opt={block.opt} />
   {:else if !loaded}
     <div class="hint muted">{def.icon} {t('Lade …')}</div>
   {:else if block.type === 'weather' && widget?.weather}
     <WeatherBlock w={widget.weather} opt={block.opt} {shape} />
   {:else if block.type === 'chart' && chart}
     <div class="chartbox"><Chart {chart} /></div>
+  {:else if block.type === 'system' && widget?.stats?.length}
+    <SystemBlock {widget} opt={block.opt} {it} />
   {:else if block.type === 'agenda' && widget}
     <AgendaBlock {widget} {shape} />
   {:else}

@@ -38,10 +38,11 @@ export function usableKey(key) {
 }
 
 // Shortcuts never fire while typing or while a dialog is open.
-export function blocked(e) {
+// withCtrl: for the ones that are pressed with Ctrl (undo while arranging).
+export function blocked(e, withCtrl = false) {
   // AltGr (Windows reports it as Ctrl+Alt) belongs to the character: [ and ] on a German keyboard.
   const altGr = e.getModifierState?.('AltGraph');
-  if (((e.ctrlKey || e.metaKey || e.altKey) && !altGr) || e.defaultPrevented) return true;
+  if (((e.ctrlKey || e.metaKey || e.altKey) && !altGr && !withCtrl) || e.defaultPrevented) return true;
   const el = document.activeElement;
   if (el?.closest?.('.chat')) return true;
   if (el?.matches?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return true;

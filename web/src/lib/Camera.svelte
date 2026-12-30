@@ -106,7 +106,16 @@
       : t('Dieser Browser kann das Video der Kamera nicht abspielen.');
   }
 
+  // Pictures the browser keeps until they are given back: also those that
+  // arrive after the tile has gone.
+  let gone = false;
+  function setShown(v) {
+    if (shown?.url) URL.revokeObjectURL(shown.url);
+    if (gone && v?.url) URL.revokeObjectURL(v.url);
+    shown = gone ? null : v;
+  }
   function setStill(url, taken = Date.now()) {
+    if (gone) return URL.revokeObjectURL(url);
     if (still) URL.revokeObjectURL(still);
     still = url;
     stillAt = taken;
@@ -139,7 +148,7 @@
   async function startLive() {
     if (live) return;
     uncovered = true;
-    shown = null;
+    setShown(null);
     error = '';
     live = true;
     liveWaiting = true;
@@ -157,8 +166,10 @@
       if (!MS || !MS.isTypeSupported(type)) throw new Error(unsupported(codec));
       ms = new MS();
       video.disableRemotePlayback = true;
-      video.src = URL.createObjectURL(ms);
+      const src = URL.createObjectURL(ms);
+      video.src = src;
       await new Promise((r) => ms.addEventListener('sourceopen', r, { once: true }));
+      URL.revokeObjectURL(src); // attached: the address would only keep the whole stream in memory
       const sb = ms.addSourceBuffer(type);
       sb.mode = 'segments';
       const queue = [];
@@ -225,11 +236,11 @@
 
   async function showEvent(e) {
     if (!e.image) return;
-    if (shown?.id === e.id) return (shown = null);
+    if (shown?.id === e.id) return setShown(null);
     uncovered = true;
     stopLive();
     try {
-      shown = { ...e, url: (await fetchPicture(`${base()}/events/${e.id}`)).url };
+      setShown({ ...e, url: (await fetchPicture(`${base()}/events/${e.id}`)).url });
     } catch (err) {
       error = err.message;
     }
@@ -330,8 +341,9 @@
     clearInterval(clock);
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', visible);
     stopLive(false);
+    gone = true;
     if (still) URL.revokeObjectURL(still);
-    if (shown?.url) URL.revokeObjectURL(shown.url);
+    setShown(null);
   });
 
   const icons = { Bewegung: '🏃', Motion: '🏃', Person: '🧍', Fahrzeug: '🚗', Vehicle: '🚗', Tier: '🐾', Animal: '🐾', Klingel: '🔔', Doorbell: '🔔', Sabotage: '⚠️', Tampering: '⚠️', 'Bereich betreten': '🚧', 'Area entered': '🚧' };

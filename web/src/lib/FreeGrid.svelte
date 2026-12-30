@@ -197,6 +197,22 @@
     if (w !== it.w || h !== it.h) onCommit(positions(settle(items, { ...it, w, h })));
   }
 
+  // Keyboard: the arrow keys move the focused tile one cell.
+  const keyProps = (tile, it) => ({
+    tabindex: 0,
+    role: 'group',
+    'aria-label': t('{name} – mit den Pfeiltasten verschieben', { name: tile.name }),
+    onkeydown: (e) => {
+      if (e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey) return;
+      const d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      const x = clamp(it.x + d[0], 0, COLS - it.w);
+      const y = Math.max(0, it.y + d[1]);
+      if (x !== it.x || y !== it.y) onCommit(positions(settle(items, { ...it, x, y })));
+    },
+  });
+
   // Double-click on the handle: height to fit the content.
   function fitHeight(e, it) {
     const el = e.currentTarget.parentElement.querySelector(':scope > .tile');
@@ -274,7 +290,7 @@
       <div class="cell" role="listitem" use:overflowWatch class:moving={(dragging === tile.id && preview) || resizing?.it.id === tile.id} style:grid-area={area(it)}>
         <!-- One column wide is too narrow for name and live data: the tile becomes an icon. -->
         <Tile {tile} def={defs[tile.integration]} status={status[tile.id]} {editMode} {newTab} {local} compact={it.w === 1 ? 'icons' : ''} free
-          onEdit={onEdit && (() => onEdit(tile))} dragProps={arranging ? tileDragProps(tile) : {}} />
+          onEdit={onEdit && (() => onEdit(tile))} dragProps={arranging ? { ...tileDragProps(tile), ...keyProps(tile, it) } : {}} />
         {#if arranging}
           <button class="resize" title={t('Größe ändern')} aria-label={t('Größe ändern')}
             onpointerdown={(e) => startResize(e, it)} onpointermove={moveResize} onpointerup={endResize} onpointercancel={cancelResize}

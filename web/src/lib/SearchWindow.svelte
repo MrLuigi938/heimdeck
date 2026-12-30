@@ -9,7 +9,7 @@
   // with the arrow keys and a preview of the selected hit with its buttons.
   // The search itself (typing, asking the services, opening) lives in Search.svelte.
   let {
-    q = $bindable(), parsed, tileHits, groupHits = [], sections = [], groups, loading, noHits, tileById, defs, local, newTab, recent, hasSearchServices,
+    q = $bindable(), parsed, tileHits, groupHits = [], sections = [], groups, loading, searchError = '', noHits, tileById, defs, local, newTab, recent, hasSearchServices,
     onInput, makeAction, webSearch, openUrl, onClose, onForget = null, onJump = null,
     // anchored: opens right below the search field in the header, which stays the input.
     anchored = false, input = null,
@@ -239,7 +239,9 @@
               {/if}
             </button>
           {/each}
-          {#if !visible.length && !loading && !shortOffer}
+          {#if searchError && !loading}
+            <p class="none err" role="alert">⚠ {t('Die Suche in deinen Diensten ist fehlgeschlagen')}: {searchError}</p>
+          {:else if !visible.length && !loading && !shortOffer}
             <p class="empty">{t('Keine Treffer.')}</p>
           {/if}
           {#if !loading && noHits.length}
@@ -366,6 +368,7 @@
   .badge { font-size: 10.5px; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--muted); white-space: nowrap; flex: none; }
   .web { color: var(--muted); margin-top: 6px; border-top: 1px solid var(--border); border-radius: 0; padding-top: 10px; }
   .empty, .none { font-size: 13px; color: var(--muted); padding: 8px; margin: 0; }
+  .none.err { color: var(--bad-text); }
   .preview { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
   .preview h3 { margin: 4px 0 0; font-size: 18px; }
   .preview p { margin: 0; }
