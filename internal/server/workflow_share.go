@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/heimdeck/heimdeck/internal/i18n"
@@ -41,12 +42,15 @@ func (s *Server) portable(r rule) rule {
 	}
 	p.ID = ""
 	for i := range p.Triggers {
-		if p.Triggers[i].Tile != 0 {
+		if p.Triggers[i].Tile != 0 && p.Triggers[i].Tile != flagsTile {
 			p.Triggers[i].Name = firstNonEmptyStr(name(p.Triggers[i].Tile), p.Triggers[i].Name)
 			p.Triggers[i].Tile = 0
 		}
 	}
 	for i := range p.Conds {
+		if p.Conds[i].Tile == flagsTile {
+			continue // the flags are everyone's own, by their names
+		}
 		p.Conds[i].Name = firstNonEmptyStr(name(p.Conds[i].Tile), p.Conds[i].Name)
 		p.Conds[i].Tile = 0
 	}
@@ -63,7 +67,7 @@ func (s *Server) portable(r rule) rule {
 			if a.Kind == "scene" {
 				a.Scene = "" // by its name (Label)
 			}
-			if a.If != nil {
+			if a.If != nil && a.If.Tile != flagsTile {
 				a.If.Name = firstNonEmptyStr(name(a.If.Tile), a.If.Name)
 				a.If.Tile = 0
 			}
@@ -102,7 +106,7 @@ func (s *Server) resolve(r *http.Request, p rule) rule {
 	first := ""
 	for i := range p.Triggers {
 		tr := &p.Triggers[i]
-		if tr.Tile != 0 || tr.Kind == "time" || tr.Kind == "manual" || tr.Kind == "ai" {
+		if tr.Tile != 0 || slices.Contains([]string{"time", "every", "date", "manual", "call", "ai"}, tr.Kind) {
 			continue
 		}
 		if t, ok := find(tr.Name, tr.TileKind); ok {
@@ -181,7 +185,7 @@ func sameParams(a, b map[string]string) bool {
 func withoutAddresses(steps []ruleAction) {
 	for i := range steps {
 		if steps[i].Kind == "http" {
-			steps[i].URL, steps[i].Text = "", ""
+			steps[i].URL, steps[i].Text, steps[i].Headers = "", "", ""
 		}
 		withoutAddresses(steps[i].Then)
 		withoutAddresses(steps[i].Else)
@@ -335,6 +339,35 @@ func templates() []ruleTemplate {
 			Rule: rule{Name: "Wochenrückblick",
 				Triggers: []ruleTrigger{{Kind: "time", Time: "18:00", Days: []int{0}}},
 				Steps:    []ruleAction{{Kind: "notify", Text: "📅", Review: true}}}},
+		{ID: "sunset", Name: "Licht bei Sonnenuntergang", Desc: "Drückt 15 Minuten nach Sonnenuntergang einen Knopf, z. B. das Licht im Garten",
+			Rule: rule{Name: "Licht bei Sonnenuntergang",
+				Triggers: []ruleTrigger{{Kind: "sun", Event: "set", Shift: 15, TileKind: "weather"}},
+				Steps:    []ruleAction{{Kind: "button", TileKind: "home-assistant|iobroker|shelly|wled"}}}},
+		{ID: "left-open", Name: "Fenster steht offen", Desc: "Meldet sich, wenn ein Kontakt 15 Minuten lang „offen“ zeigt",
+			Rule: rule{Name: "Fenster steht offen", Cooldown: 60,
+				Triggers: []ruleTrigger{{Kind: "value", Op: "=", Value: "offen", For: 15, TileKind: "home-assistant|iobroker"}},
+				Steps:    []ruleAction{{Kind: "notify", Text: "🪟 {Grund}"}}}},
+		{ID: "disk-soon", Name: "Speicher wird knapp", Desc: "Sagt Bescheid, wenn die Platte beim jetzigen Tempo in 14 Tagen voll ist",
+			Rule: rule{Name: "Speicher wird knapp", Cooldown: 1440,
+				Triggers: []ruleTrigger{{Kind: "forecast", Op: ">", Value: "95 %", Within: 14}},
+				Steps:    []ruleAction{{Kind: "notify", Text: "💾 {Grund}"}}}},
+		{ID: "public-down", Name: "Von außen nicht erreichbar", Desc: "Der Dienst läuft, aber seine öffentliche Adresse antwortet nicht",
+			Rule: rule{Name: "Von außen nicht erreichbar", Cooldown: 60,
+				Triggers: []ruleTrigger{{Kind: "down", Ext: true, For: 5}},
+				Steps:    []ruleAction{{Kind: "notify", Text: "🌐 {Grund}"}}}},
+		{ID: "ask-first", Name: "Erst fragen, dann handeln", Desc: "Fragt in Telegram, was zu tun ist, und richtet sich nach deiner Antwort",
+			Rule: rule{Name: "Erst fragen, dann handeln", Cooldown: 60,
+				Triggers: []ruleTrigger{{Kind: "down", For: 5}},
+				Steps: []ruleAction{{Kind: "ask", Text: "{Grund}. Was soll ich tun?", Options: []string{"Neu starten", "Nichts"}, Minutes: 60, OnFail: "stop"},
+					{Kind: "if", If: &ruleCond{Kind: "result", Op: "=", Value: "Neu starten"}, Then: []ruleAction{{Kind: "button"}}}}}},
+		{ID: "holiday", Name: "Urlaub an (Szene)", Desc: "Setzt den Merker „Urlaub“ – andere Workflows können darauf achten",
+			Rule: rule{Name: "Urlaub an",
+				Triggers: []ruleTrigger{{Kind: "manual"}},
+				Steps:    []ruleAction{{Kind: "flag", Flag: "Urlaub", Op: "=", Value: "an"}, {Kind: "notify", Text: "🏖 Urlaub ist an"}}}},
+		{ID: "called", Name: "Meldung von einem anderen Programm", Desc: "Home Assistant, n8n oder ein Skript ruft – und der Text kommt als Nachricht",
+			Rule: rule{Name: "Meldung von außen",
+				Triggers: []ruleTrigger{{Kind: "call"}},
+				Steps:    []ruleAction{{Kind: "notify", Text: "🔌 {Eintrag}"}}}},
 		{ID: "movie-night", Name: "Filmabend (Szene)", Desc: "Von Hand oder per /szene: Downloads pausieren und Bescheid geben",
 			Rule: rule{Name: "Filmabend",
 				Triggers: []ruleTrigger{{Kind: "manual"}},
@@ -354,12 +387,26 @@ func (s *Server) handleTemplates(w http.ResponseWriter, r *http.Request) {
 		tr = func(list []ruleAction) {
 			for i := range list {
 				list[i].Text = i18n.T(lang, list[i].Text)
+				for j, o := range list[i].Options {
+					list[i].Options[j] = i18n.T(lang, o)
+				}
+				if list[i].Flag != "" {
+					list[i].Flag, list[i].Value = i18n.T(lang, list[i].Flag), i18n.T(lang, list[i].Value)
+				}
+				if list[i].If != nil {
+					list[i].If.Value = i18n.T(lang, list[i].If.Value)
+				}
 				if list[i].Label != "" {
 					list[i].Label = i18n.T(lang, list[i].Label)
 				}
 			}
 		}
 		tr(ru.Steps)
+		for i := range ru.Triggers {
+			if ru.Triggers[i].Op == "=" {
+				ru.Triggers[i].Value = i18n.T(lang, ru.Triggers[i].Value)
+			}
+		}
 		ru = s.resolve(r, ru)
 		ru.On = true
 		out = append(out, ruleTemplate{ID: tpl.ID, Name: i18n.T(lang, tpl.Name), Desc: i18n.T(lang, tpl.Desc), Rule: ru})

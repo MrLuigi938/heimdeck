@@ -41,7 +41,8 @@ const (
 	maxTriggers = 5
 	maxConds    = 5
 	maxSteps    = 20
-	maxRuleLog  = 40
+	maxRuleLog  = 120     // entries of all workflows together
+	maxLogEach  = 25      // … and of one, so a busy one does not push out the others
 	maxWait     = 24 * 60 // minutes
 	ruleTick    = 30 * time.Second
 	ruleAskTTL  = time.Hour
@@ -59,6 +60,7 @@ type rule struct {
 	// Layout: where the person put the blocks on the canvas, by block key.
 	Layout   map[string]rulePos `json:"layout,omitempty"`
 	Conds    []ruleCond         `json:"conds"`
+	AnyCond  bool               `json:"anyCond,omitempty"` // one of the conditions is enough, instead of all
 	Steps    []ruleAction       `json:"steps"`
 	NoAsk    bool               `json:"noAsk"`    // run buttons that normally ask without asking
 	Cooldown int                `json:"cooldown"` // minutes before the workflow fires again
@@ -68,23 +70,28 @@ type rule struct {
 }
 
 type ruleTrigger struct {
-	Kind  string `json:"kind"`               // time | down | up | value | item | camera | webhook | ai | manual
+	Kind  string `json:"kind"`               // time | every | date | sun | down | up | value | trend | forecast | item | camera | webhook | call | ai | manual
 	Name  string `json:"tileName,omitempty"` // the tile's name, for the list
 	Time  string `json:"time,omitempty"`     // HH:MM
 	Days  []int  `json:"days,omitempty"`     // 0 = Sunday … 6 = Saturday; none = every day
 	Tile  int64  `json:"tile,omitempty"`
 	For   int    `json:"for,omitempty"`   // minutes a service has to be down
 	Stat  string `json:"stat,omitempty"`  // the tile's value, by its label
-	Op    string `json:"op,omitempty"`    // > or <
-	Value string `json:"value,omitempty"` // e.g. "90 %" or "100 GB"
-	Event string `json:"event,omitempty"` // camera: the kind of event ("Person", "Klingel" …); empty = any
+	Op    string `json:"op,omitempty"`    // > < = != has change
+	Value string `json:"value,omitempty"` // e.g. "90 %", "100 GB" or "offen"
+	Event string `json:"event,omitempty"` // camera: the kind of event ("Person", "Klingel" …), empty = any; sun: rise or set
 	Match string `json:"match,omitempty"` // webhook, item: only messages or entries containing this text
 	Gone  bool   `json:"gone,omitempty"`  // item: an entry left the list (a download finished) instead of a new one
 	// TileKind: in a template or a shared workflow, the kind of tile meant (sabnzbd|qbittorrent …)
 	TileKind string `json:"tileKind,omitempty"`
 	// ai: the AI watcher looks at the dashboard every Every minutes with this instruction.
 	Prompt string `json:"prompt,omitempty"`
-	Every  int    `json:"every,omitempty"`
+	Every  int    `json:"every,omitempty"`  // also: the minutes of an interval
+	Ext    bool   `json:"ext,omitempty"`    // down, up: the public address instead of the service
+	Date   string `json:"date,omitempty"`   // date: YYYY-MM-DD, at Time
+	Yearly bool   `json:"yearly,omitempty"` // date: every year
+	Shift  int    `json:"shift,omitempty"`  // sun: minutes after it, or before (negative)
+	Within int    `json:"within,omitempty"` // trend: minutes looked back; forecast: days ahead
 }
 
 // rulePos is a block's place on the canvas.
@@ -102,18 +109,23 @@ type ruleOnly struct {
 
 // ruleCond is a condition on another tile: a value, or whether it answers.
 type ruleCond struct {
-	Kind     string `json:"kind"` // value | online | offline
+	Kind     string `json:"kind"` // value | online | offline | time | sun; inside a run also failed | result
 	Tile     int64  `json:"tile"`
 	TileKind string `json:"tileKind,omitempty"`
 	Name     string `json:"tileName,omitempty"`
 	Stat     string `json:"stat,omitempty"`
 	Op       string `json:"op,omitempty"`
 	Value    string `json:"value,omitempty"`
+	Ext      bool   `json:"ext,omitempty"`   // online, offline: the public address
+	Event    string `json:"event,omitempty"` // sun: day or night
+	From     string `json:"from,omitempty"`  // time: a window, and days
+	To       string `json:"to,omitempty"`
+	Days     []int  `json:"days,omitempty"`
 }
 
 // ruleAction is one step of a workflow.
 type ruleAction struct {
-	Kind     string            `json:"kind"` // button | notify | http | scene | wait | if
+	Kind     string            `json:"kind"` // button | notify | http | scene | wait | until | ask | ai | flag | if
 	Tile     int64             `json:"tile,omitempty"`
 	Action   string            `json:"action,omitempty"`
 	Params   map[string]string `json:"params,omitempty"`
@@ -122,17 +134,25 @@ type ruleAction struct {
 	Text     string            `json:"text,omitempty"`
 	Report   bool              `json:"report,omitempty"`   // add the situation report
 	Review   bool              `json:"review,omitempty"`   // add the AI's review of the week
-	Channels []string          `json:"channels,omitempty"` // only these channels (telegram, discord, ntfy); none = all
+	Channels []string          `json:"channels,omitempty"` // only these channels (telegram, discord, ntfy, browser); none = all
 	URL      string            `json:"url,omitempty"`      // http: the address to call
-	Method   string            `json:"method,omitempty"`   // http: GET | POST | PUT
+	Method   string            `json:"method,omitempty"`   // http: GET | POST | PUT | PATCH | DELETE
+	Headers  string            `json:"headers,omitempty"`  // http: "Name: value" lines
+	Pick     string            `json:"pick,omitempty"`     // http: the part of a JSON answer to keep as the result
+	Options  []string          `json:"options,omitempty"`  // ask: the answers to choose from
+	Flag     string            `json:"flag,omitempty"`     // flag: its name; Op (= + -) and Value say what to do
+	Op       string            `json:"op,omitempty"`
+	Value    string            `json:"value,omitempty"`
+	Retry    int               `json:"retry,omitempty"`  // button, http, ai: try again this often when it fails
+	OnFail   string            `json:"onFail,omitempty"` // "stop": the workflow ends here when the step fails
 	// In a shared workflow or a template: the tile and camera by name or kind instead of their number.
 	TileName   string       `json:"tileName,omitempty"`
 	TileKind   string       `json:"tileKind,omitempty"`
 	CameraName string       `json:"cameraName,omitempty"`
 	Camera     int64        `json:"camera,omitempty"`  // send this camera's picture along (Telegram)
 	Scene      string       `json:"scene,omitempty"`   // the scene to start
-	Minutes    int          `json:"minutes,omitempty"` // wait
-	If         *ruleCond    `json:"if,omitempty"`
+	Minutes    int          `json:"minutes,omitempty"` // wait; until and ask: at most that long
+	If         *ruleCond    `json:"if,omitempty"`      // if, until
 	Then       []ruleAction `json:"then,omitempty"`
 	Else       []ruleAction `json:"else,omitempty"`
 	Button     *int         `json:"button,omitempty"` // from an AI draft: the tile's button by number
@@ -145,8 +165,16 @@ type ruleLogEntry struct {
 	Why    string `json:"why"`
 	Result string `json:"result"`
 	OK     bool   `json:"ok"`
+	// Steps: the same, line by line with the time.
+	Steps []logStep `json:"steps,omitempty"`
+	Took  int64     `json:"took,omitempty"` // seconds, for a run that waited
 	// branches: for a dry run, which way each top-level "if" went.
 	branches []bool
+}
+
+type logStep struct {
+	At   int64  `json:"at"`
+	Text string `json:"text"`
 }
 
 // ruleEngine is the state between checks.
@@ -157,6 +185,7 @@ type ruleEngine struct {
 	running map[string]context.CancelFunc // user:workflow while it runs (it may wait); stops it
 	last    time.Time                     // the last check round
 	since   time.Time                     // the round before: time triggers due since then fire
+	nudge   chan struct{}                 // look now, a flag changed
 }
 
 type ruleState struct {
@@ -179,13 +208,26 @@ type ruleState struct {
 	watchSeen  bool
 	watchAlert bool
 	watchWhy   string
+	// "changes": the value of the round before.
+	valueSeen bool
+	valueWas  string
+	// trend and forecast: the last answer.
+	driftAt    time.Time
+	driftHolds bool
+	driftWhy   string
+	driftOK    bool
 }
 
-// ruleAsk waits for a tap on ✅ in Telegram.
+// ruleAsk waits for a tap on ✅ in Telegram – or, a question with answers of
+// its own, on one of them (choice, until the time given).
 type ruleAsk struct {
 	user   int64
 	at     time.Time
 	answer chan bool
+
+	choice  chan int
+	options int
+	until   time.Time
 }
 
 var (
@@ -258,9 +300,12 @@ func (s *Server) ruleLog(user int64) []ruleLogEntry {
 func (s *Server) addRuleLog(user int64, e ruleLogEntry) {
 	rulesMu.Lock()
 	defer rulesMu.Unlock()
-	log := append([]ruleLogEntry{e}, s.ruleLog(user)...)
-	if len(log) > maxRuleLog {
-		log = log[:maxRuleLog]
+	all := append([]ruleLogEntry{e}, s.ruleLog(user)...)
+	log, each := all[:0:0], map[string]int{}
+	for _, x := range all {
+		if each[x.Rule]++; each[x.Rule] <= maxLogEach && len(log) < maxRuleLog {
+			log = append(log, x)
+		}
 	}
 	b, _ := json.Marshal(log)
 	logErr("Automationen protokollieren", s.store.SaveUserSettings(user, map[string]string{ruleLogKey: string(b)}))
@@ -280,6 +325,8 @@ func (s *Server) Automations(ctx context.Context) {
 			return
 		case now := <-tick.C:
 			s.checkRules(ctx, now)
+		case <-s.rules.nudge:
+			s.checkRules(ctx, time.Now())
 		}
 	}
 }
@@ -374,19 +421,23 @@ func (s *Server) ruleDue(user int64, r rule, now time.Time) (string, bool) {
 			continue
 		}
 		var at time.Time
-		if tr.Kind == "time" {
-			at, _ = s.timeDue(tr, now) // before taking the lock, timeDue takes it too
+		if isMoment(tr.Kind) {
+			at, _, _ = s.momentDue(user, tr, now, lang) // before taking the lock, it takes it too
 		}
 		s.rules.mu.Lock()
 		st, wf := s.ruleState(key), s.ruleState(wfKey)
-		if tr.Kind == "time" {
-			// Once a day at that time, whatever else says.
+		if isMoment(tr.Kind) {
+			if !cond {
+				s.rules.mu.Unlock()
+				continue
+			}
+			// Once at that moment, whatever else says.
 			minute := at.Format("2006-01-02 15:04")
 			done := st.minute == minute
 			first := st.minute == ""
 			st.minute = minute
 			s.rules.mu.Unlock()
-			if done || first && s.ranSince(user, r.ID, why, at) || !r.Only.ok(now) || !s.condsHold(user, lang, r.Conds) {
+			if done || first && s.ranSince(user, r.ID, why, at) || !r.Only.ok(now) || !s.condsHold(user, lang, r) {
 				continue
 			}
 			s.rules.mu.Lock()
@@ -404,12 +455,12 @@ func (s *Server) ruleDue(user int64, r rule, now time.Time) (string, bool) {
 		s.rules.mu.Unlock()
 		// While the conditions do not hold, the trigger stays armed: the
 		// workflow runs as soon as they do (still above 90 % – and now nobody streams).
-		if !armed || wait || !r.Only.ok(now) || !s.condsHold(user, lang, r.Conds) {
+		if !armed || wait || !r.Only.ok(now) || !s.condsHold(user, lang, r) {
 			continue
 		}
 		s.rules.mu.Lock()
 		st.armed, wf.lastFire, st.hits = false, now, nil
-		if tr.Kind != "item" {
+		if tr.Kind != "item" && tr.Op != "change" {
 			wf.entry = "" // of an entry that waits for its turn
 		}
 		s.rules.mu.Unlock()
@@ -443,7 +494,7 @@ func (s *Server) ruleDueAll(user int64, r rule, now time.Time) (string, bool) {
 		key := stateKey(user, r.ID, strconv.Itoa(i))
 		cond, why, ok := s.triggerHolds(user, key, wfKey, tr, now, lang)
 		s.dropHits(key) // together with others, an entry counts only in its round
-		if tr.Kind == "webhook" || tr.Kind == "manual" {
+		if tr.Kind == "webhook" || tr.Kind == "manual" || tr.Kind == "call" {
 			cond, ok = false, true // a message arrives in hookRules; "by hand" never holds by itself
 		}
 		if !ok || !cond {
@@ -462,7 +513,7 @@ func (s *Server) ruleDueAll(user int64, r rule, now time.Time) (string, bool) {
 	wait := !wf.lastFire.IsZero() && now.Sub(wf.lastFire) < r.cooldown()
 	armed := wf.armed
 	s.rules.mu.Unlock()
-	if !armed || wait || !r.Only.ok(now) || !s.condsHold(user, lang, r.Conds) {
+	if !armed || wait || !r.Only.ok(now) || !s.condsHold(user, lang, r) {
 		return "", false
 	}
 	s.rules.mu.Lock()
@@ -480,11 +531,9 @@ func (s *Server) dropHits(key string) {
 // triggerHolds says whether one trigger is true now (ok: it could be looked at).
 func (s *Server) triggerHolds(user int64, key, wfKey string, tr ruleTrigger, now time.Time, lang string) (bool, string, bool) {
 	switch tr.Kind {
-	case "time":
-		if _, due := s.timeDue(tr, now); !due {
-			return false, "", false
-		}
-		return true, i18n.T(lang, "Es ist %s", tr.Time), true
+	case "time", "every", "date", "sun":
+		_, why, due := s.momentDue(user, tr, now, lang)
+		return due, why, due
 	case "down", "up":
 		t, err := s.store.Tile(tr.Tile)
 		if err != nil || !s.ruleTileOK(user, t.ID) {
@@ -493,6 +542,14 @@ func (s *Server) triggerHolds(user int64, key, wfKey string, tr ruleTrigger, now
 		s.mu.Lock()
 		ts, checked := s.latest[t.ID]
 		s.mu.Unlock()
+		name := t.Name
+		if tr.Ext { // over the public address
+			if ts.Ext == nil {
+				return false, "", false
+			}
+			ts.Online = ts.Ext.Online
+			name += where(lang, "ext")
+		}
 		if !checked {
 			return false, "", false
 		}
@@ -506,7 +563,7 @@ func (s *Server) triggerHolds(user int64, key, wfKey string, tr ruleTrigger, now
 		}
 		down := !ts.Online && now.Sub(st.since) >= time.Duration(max(tr.For, 1))*time.Minute
 		if tr.Kind == "down" {
-			return down, i18n.T(lang, "%s antwortet seit %d Min. nicht", t.Name, int(now.Sub(st.since).Minutes())), true
+			return down, i18n.T(lang, "%s antwortet seit %d Min. nicht", name, int(now.Sub(st.since).Minutes())), true
 		}
 		if down {
 			st.wasDown = true
@@ -515,8 +572,13 @@ func (s *Server) triggerHolds(user int64, key, wfKey string, tr ruleTrigger, now
 		if up {
 			st.wasDown = false
 		}
-		return up, i18n.T(lang, "%s ist wieder erreichbar", t.Name), true
+		return up, i18n.T(lang, "%s ist wieder erreichbar", name), true
+	case "trend", "forecast":
+		return s.driftHolds(user, key, wfKey, tr, now, lang)
 	case "value":
+		if tr.Op == "change" {
+			return s.changeHolds(user, key, wfKey, tr, lang)
+		}
 		holds, why, value, ok := s.valueHolds(user, tr.Tile, tr.Stat, tr.Op, tr.Value, lang)
 		if ok {
 			s.rules.mu.Lock()
@@ -566,7 +628,7 @@ func (s *Server) triggerHolds(user int64, key, wfKey string, tr ruleTrigger, now
 	case "ai":
 		return s.watchHolds(user, key, tr, now, lang)
 	}
-	return false, "", false // manual: by hand; webhook: on arrival (hookRules)
+	return false, "", false // manual: by hand; webhook: on arrival (hookRules); call: from outside (runCalled)
 }
 
 // ruleTileOK says whether the user's workflows may still look at a tile: it is
@@ -613,28 +675,14 @@ func (s *Server) timeDue(tr ruleTrigger, now time.Time) (time.Time, bool) {
 
 // valueHolds compares a tile's value with a limit.
 func (s *Server) valueHolds(user, tile int64, stat, op, limit, lang string) (holds bool, why, value string, ok bool) {
-	t, found := s.readableTile(user, tile)
-	if !found {
-		return
-	}
-	w, pending, err := s.widgetRecent(t, lang, 8*time.Second)
-	if pending || err != nil || w == nil {
-		return
-	}
-	w = hideParts(w, t.Hide, lang) // a value the owner hid is not there
-	for _, st := range w.Stats {
-		if sameLabel(st.Label, stat) { // saved in the language the person used then
-			value, ok = st.Value, true
-			break
-		}
-	}
+	name, value, ok := s.valueOf(user, tile, stat, lang)
 	if !ok {
 		return
 	}
 	if holds, ok = compareValue(value, op, limit, lang); !ok {
 		return
 	}
-	return holds, fmt.Sprintf("%s · %s: %s %s %s", t.Name, stat, value, op, limit), value, true
+	return holds, fmt.Sprintf("%s · %s: %s %s %s", name, stat, firstNonEmptyStr(value, "–"), opWord(lang, op), limit), value, true
 }
 
 // condHolds says whether a condition holds now, and how it looks.
@@ -657,21 +705,29 @@ func (s *Server) condHolds(user int64, lang string, c ruleCond) (bool, string) {
 		if !checked {
 			return false, i18n.T(lang, "%s: noch nicht geprüft", name)
 		}
+		if c.Ext {
+			if ts.Ext == nil {
+				return false, i18n.T(lang, "%s: keine öffentliche Adresse", name)
+			}
+			ts.Online = ts.Ext.Online
+			name += where(lang, "ext")
+		}
 		if ts.Online {
 			return c.Kind == "online", i18n.T(lang, "%s ist erreichbar", name)
 		}
 		return c.Kind == "offline", i18n.T(lang, "%s ist nicht erreichbar", name)
 	}
-	return false, ""
+	return s.moreCond(user, lang, c, time.Now())
 }
 
-func (s *Server) condsHold(user int64, lang string, conds []ruleCond) bool {
-	for _, c := range conds {
-		if ok, _ := s.condHolds(user, lang, c); !ok {
-			return false
+// condsHold: all of the workflow's conditions hold – or, with AnyCond, one.
+func (s *Server) condsHold(user int64, lang string, r rule) bool {
+	for _, c := range r.Conds {
+		if ok, _ := s.condHolds(user, lang, c); ok == r.AnyCond {
+			return ok
 		}
 	}
-	return true
+	return !r.AnyCond || len(r.Conds) == 0
 }
 
 // quantity is a number from a tile's value; bytes are counted in bytes.
@@ -738,8 +794,12 @@ func parseQuantity(s, lang string) (quantity, bool) {
 
 // compareValue says whether value op threshold holds. With a byte unit on
 // both sides the sizes are compared (900 GB < 1 TB), likewise power and energy
-// (950 W < 1 kW); otherwise the numbers.
+// (950 W < 1 kW); otherwise the numbers. "=" and "!=" compare words when the
+// threshold is not a number.
 func compareValue(value, op, threshold, lang string) (bool, bool) {
+	if op == "has" || (op == "=" || op == "!=") && !numericRe.MatchString(threshold) {
+		return compareText(value, op, threshold), true
+	}
 	got, ok1 := parseQuantity(value, lang)
 	want, ok2 := parseQuantity(threshold, lang)
 	if !ok1 || !ok2 {
@@ -754,6 +814,8 @@ func compareValue(value, op, threshold, lang string) (bool, bool) {
 		return a < b, true
 	case "=":
 		return a == b, true
+	case "!=":
+		return a != b, true
 	}
 	return a > b, true
 }
@@ -792,6 +854,11 @@ type wfRun struct {
 	stopped   bool      // the rest is not run (the person may not any more)
 	persisted bool      // a record of where it stands is kept (it waited)
 	sends     []runSend // messages, by the channels they go to
+	times     []int64   // when each of the results came, for the log
+	// What the last step brought ({Ergebnis}) and whether it failed.
+	result     string
+	lastFailed bool
+	goOnUntil  time.Time // continued after a restart: until when the step waits
 }
 
 // runSend is a message of a run for some channels (none: all).
@@ -845,6 +912,7 @@ func (s *Server) runRuleFrom(ctx context.Context, user int64, r rule, why string
 	run := &wfRun{s: s, ctx: ctx, user: user, lang: lang, r: r, why: why, mode: mode, ok: true, started: time.Now()}
 	if from != nil {
 		run.entry, run.results, run.ok, run.started, run.persisted = from.Entry, from.Results, from.OK, time.Unix(from.Started, 0), true
+		run.times, run.result, run.lastFailed = from.Times, from.Result, from.Failed
 	} else if entry != "" {
 		run.entry = entry
 	} else if mode == runAuto {
@@ -885,9 +953,24 @@ func (s *Server) runRuleFrom(ctx context.Context, user int64, r rule, why string
 	}
 	e := ruleLogEntry{At: time.Now().Unix(), Rule: r.ID, Name: r.Name, Why: why, Result: strings.Join(run.results, sep), OK: run.ok, branches: run.branches}
 	if mode != runDry {
+		run.stamp()
+		for i, line := range run.results {
+			e.Steps = append(e.Steps, logStep{At: run.times[i], Text: line})
+		}
+		if took := time.Since(run.started); took >= 10*time.Second {
+			e.Took = int64(took.Seconds())
+		}
 		s.addRuleLog(user, e)
 	}
 	return e
+}
+
+// stamp notes the time for the lines that came since the last time.
+func (w *wfRun) stamp() {
+	for len(w.times) < len(w.results) {
+		w.times = append(w.times, time.Now().Unix())
+	}
+	w.times = w.times[:len(w.results)]
 }
 
 func (w *wfRun) fail(msg string) {
@@ -955,6 +1038,7 @@ func (w *wfRun) steps(list []ruleAction, depth int, place stepPlace) {
 	dry := w.mode == runDry
 	for k, a := range list {
 		pos := place.at(k)
+		w.stamp()
 		if w.stopped {
 			return
 		}
@@ -999,18 +1083,7 @@ func (w *wfRun) steps(list []ruleAction, depth int, place stepPlace) {
 				w.pictures = append(w.pictures, a.Camera)
 			}
 		case "http":
-			body := w.fillBody(a.Text)
-			if dry {
-				w.results = append(w.results, "🌐 "+i18n.T(lang, "würde aufrufen: %s", a.Method+" "+hostOf(a.URL)))
-				continue
-			}
-			w.passed(pos)
-			status, err := s.callURL(w.ctx, w.user, a.Method, a.URL, body)
-			if err != nil {
-				w.fail("🌐 " + hostOf(a.URL) + ": " + err.Error())
-			} else {
-				w.results = append(w.results, fmt.Sprintf("🌐 %s %s → %d", a.Method, hostOf(a.URL), status))
-			}
+			w.stepHTTP(a, pos)
 		case "scene":
 			scene, found := s.sceneOf(w.user, a.Scene)
 			sceneDepth, _ := w.ctx.Value(sceneDepthKey{}).(int)
@@ -1059,7 +1132,10 @@ func (w *wfRun) steps(list []ruleAction, depth int, place stepPlace) {
 				}
 			}
 			w.passed(pos)
-			if err := s.botAction(w.ctx, w.user, lang, proposal{TileID: a.Tile, Action: a.Action, Params: a.Params, Label: a.Label}); err != nil {
+			err := w.tries(a, func() error {
+				return s.botAction(w.ctx, w.user, lang, proposal{TileID: a.Tile, Action: a.Action, Params: a.Params, Label: a.Label})
+			})
+			if err != nil {
 				w.fail(a.Label + ": " + err.Error())
 				if ask {
 					s.tgNotice(w.ctx, w.user, "⚠ "+a.Label+": "+err.Error())
@@ -1070,6 +1146,7 @@ func (w *wfRun) steps(list []ruleAction, depth int, place stepPlace) {
 					s.tgNotice(w.ctx, w.user, "✅ "+a.Label)
 				}
 			}
+			w.went(a, err != nil)
 		case "wait":
 			m := min(max(a.Minutes, 1), maxWait)
 			if dry {
@@ -1082,16 +1159,31 @@ func (w *wfRun) steps(list []ruleAction, depth int, place stepPlace) {
 			w.results = append(w.results, "⏳ "+i18n.T(lang, "%d Min. gewartet", m))
 			w.persist(pos, wake, false)
 			sleepCtx(w.ctx, time.Until(wake))
-			if w.ctx.Err() == nil && !s.mayAutomate(w.user) { // no longer allowed since
-				w.fail(i18n.T(lang, errAutomationsAdmins.Error()))
-				w.stopped = true
+			if !w.mayGoOn() {
 				return
 			}
+		case "until":
+			w.stepUntil(a, pos)
+		case "ask":
+			w.stepAsk(a, pos)
+		case "ai":
+			w.stepAI(a, pos)
+		case "flag":
+			w.stepFlag(a, pos)
 		case "if":
 			if a.If == nil || depth >= 2 {
 				continue
 			}
-			holds, desc := s.condHolds(w.user, lang, *a.If)
+			if dry && (a.If.Kind == "failed" || a.If.Kind == "result") {
+				// Only a real run knows how the step before it went.
+				_, desc := w.condHolds(*a.If)
+				w.note("❓ " + desc + " → " + i18n.T(lang, "entscheidet sich erst im Lauf"))
+				if depth == 0 {
+					w.branches = append(w.branches, false)
+				}
+				continue
+			}
+			holds, desc := w.condHolds(*a.If)
 			answer := i18n.T(lang, "nein")
 			if holds {
 				answer = i18n.T(lang, "ja")
@@ -1131,7 +1223,9 @@ func (s *Server) stopRuns(key string) {
 // hasWait says whether a run may take a while.
 func hasWait(steps []ruleAction) bool {
 	wait := false
-	walkSteps(steps, func(a ruleAction) { wait = wait || a.Kind == "wait" || a.Kind == "scene" })
+	walkSteps(steps, func(a ruleAction) {
+		wait = wait || a.Retry > 0 || slices.Contains([]string{"wait", "until", "ask", "ai", "scene"}, a.Kind)
+	})
 	return wait
 }
 
@@ -1159,7 +1253,7 @@ func (s *Server) askAndWait(ctx context.Context, user int64, r rule, why string,
 	id := askID()
 	s.rules.pending[id] = ask
 	for k, p := range s.rules.pending {
-		if time.Since(p.at) > ruleAskTTL {
+		if time.Since(p.at) > ruleAskTTL && time.Now().After(p.until) {
 			delete(s.rules.pending, k)
 		}
 	}
@@ -1193,7 +1287,7 @@ func (s *Server) askAndWait(ctx context.Context, user int64, r rule, why string,
 func (s *Server) answerRule(ctx context.Context, user int64, id string, yes bool, lang string) string {
 	s.rules.mu.Lock()
 	ask := s.rules.pending[id]
-	if ask == nil || ask.user != user || time.Since(ask.at) > ruleAskTTL {
+	if ask == nil || ask.answer == nil || ask.user != user || time.Since(ask.at) > ruleAskTTL {
 		s.rules.mu.Unlock()
 		return i18n.T(lang, "Diese Aktion ist abgelaufen – frag bitte nochmal.")
 	}
@@ -1232,8 +1326,10 @@ func (s *Server) rulesAsk(user int64) bool {
 			return true
 		}
 		asks := false
-		walkSteps(r.Steps, func(a ruleAction) { asks = asks || a.Kind == "button" && a.Confirm != "" })
-		if asks && !r.NoAsk {
+		walkSteps(r.Steps, func(a ruleAction) {
+			asks = asks || a.Kind == "ask" || a.Kind == "button" && a.Confirm != "" && !r.NoAsk
+		})
+		if asks {
 			return true
 		}
 	}
@@ -1306,7 +1402,7 @@ func (s *Server) hookRules(tileID int64, m integrations.HookMessage) {
 			i := slices.IndexFunc(r.Triggers, func(tr ruleTrigger) bool {
 				return tr.Kind == "webhook" && tr.Tile == tileID && strings.Contains(text, strings.ToLower(tr.Match))
 			})
-			if i < 0 || !s.ruleTileOK(u.ID, tileID) || !s.condsHold(u.ID, lang, r.Conds) {
+			if i < 0 || !s.ruleTileOK(u.ID, tileID) || !s.condsHold(u.ID, lang, r) {
 				continue
 			}
 			if r.All && !s.othersHold(u.ID, r, i, now, lang) {
@@ -1337,7 +1433,7 @@ func (s *Server) othersHold(user int64, r rule, except int, now time.Time, lang 
 		if j == except {
 			continue
 		}
-		if tr.Kind == "webhook" || tr.Kind == "manual" || tr.Kind == "time" || tr.Kind == "camera" {
+		if tr.Kind == "webhook" || tr.Kind == "manual" || tr.Kind == "call" || isMoment(tr.Kind) || tr.Kind == "camera" {
 			return false // another moment does not fall on the same instant
 		}
 		cond, _, ok := s.triggerHolds(user, stateKey(user, r.ID, strconv.Itoa(j)), stateKey(user, r.ID), tr, now, lang)

@@ -148,7 +148,7 @@ func TestWorkflowsMore(t *testing.T) {
 		u.External = true
 		st.UpdateUser(u)
 	}
-	if _, err := app.callURL(t.Context(), guest, "GET", hook.URL, ""); err == nil {
+	if _, _, err := app.callURL(t.Context(), guest, "GET", hook.URL, "", ""); err == nil {
 		t.Fatal("an external account reached the home network")
 	}
 

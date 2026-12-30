@@ -56,6 +56,7 @@ func (s *Server) recordHistory(ctx context.Context) {
 	}
 	// A few at a time: tiles whose service hangs must not hold up the others
 	// until the next round.
+	watched := s.ruleRecords()
 	slots := make(chan struct{}, 4)
 	var wg sync.WaitGroup
 	defer wg.Wait()
@@ -63,28 +64,30 @@ func (s *Server) recordHistory(ctx context.Context) {
 		keys := recordedKeys(t)
 		integ, _ := integrations.Get(t.Integration)
 		keeps := integ != nil && integ.Def().Record
-		if (len(keys) == 0 && !keeps) || ctx.Err() != nil {
+		more := watched[t.ID]
+		if (len(keys)+len(more) == 0 && !keeps) || ctx.Err() != nil {
 			continue
 		}
 		slots <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-slots }()
-			s.recordTile(t, keys)
+			s.recordTile(t, keys, more)
 		})
 	}
 }
 
-func (s *Server) recordTile(t store.Tile, keys []string) {
+// recordTile stores the marked values, and (more) those a workflow watches.
+func (s *Server) recordTile(t store.Tile, keys, more []string) {
 	// German labels: the keys are the German source texts. The value of now,
 	// not the one the cache kept from the last round.
 	w, pending, err := s.widgetWait(t, i18n.DE, 20*time.Second, 0)
-	if err != nil || pending || w == nil || len(keys) == 0 {
+	if err != nil || pending || w == nil || len(keys)+len(more) == 0 {
 		return
 	}
 	now := time.Now().UnixMilli()
 	var pts []store.Point
 	for _, st := range w.Stats {
-		if !slices.Contains(keys, st.Label) {
+		if !slices.Contains(keys, st.Label) && !slices.ContainsFunc(more, func(k string) bool { return sameLabel(k, st.Label) }) {
 			continue
 		}
 		if q, ok := parseQuantity(st.Value, i18n.DE); ok {

@@ -68,7 +68,7 @@ func New(s *store.Store, a *auth.Auth, d *docker.Client, web fs.FS) *Server {
 		widgets: map[string]cached[*integrations.Widget]{}, fetching: map[string]chan struct{}{}, widgetGen: map[string]int{}, favicons: map[string]favicon{}, faviconFetch: map[string]chan struct{}{}, latest: map[int64]TileStatus{}, outages: map[string]*outage{},
 		recheck: make(chan int64, 16), unlocked: map[string]map[int64]time.Time{}, started: time.Now(),
 		tg:    tgBots{bots: map[string]*tgBot{}, kick: make(chan struct{}, 1)},
-		rules: ruleEngine{state: map[string]*ruleState{}, pending: map[string]*ruleAsk{}, running: map[string]context.CancelFunc{}}}
+		rules: ruleEngine{state: map[string]*ruleState{}, pending: map[string]*ruleAsk{}, running: map[string]context.CancelFunc{}, nudge: make(chan struct{}, 1)}}
 	// Data source tiles read their stored values through these.
 	integrations.DataPoints = func(tileID int64, since time.Time) (map[string][]integrations.DataPoint, error) {
 		pts, err := s.Points(tileID, since)
@@ -121,10 +121,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /hook/{key}", s.handleHook)
 	mux.HandleFunc("POST /hook/{key}", s.handleHook)
 	mux.HandleFunc("PUT /hook/{key}", s.handleHook)
+	// Other programs, with a key of their own.
+	s.connectRoutes(mux)
 
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/dashboard", s.handleDashboard)
 	api.HandleFunc("PUT /api/settings", s.handleSaveSettings)
+	api.HandleFunc("GET /api/keys", s.handleAPIKeys)
+	api.HandleFunc("POST /api/keys", s.handleAddAPIKey)
+	api.HandleFunc("DELETE /api/keys/{id}", s.handleDeleteAPIKey)
 	api.HandleFunc("PUT /api/password", s.handlePassword)
 	api.HandleFunc("PUT /api/notify", s.handleSaveNotify)
 	api.HandleFunc("POST /api/notify/test", s.handleTestNotify)
@@ -190,6 +195,8 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("PUT /api/rules/{id}", s.automations(s.handleSaveRule))
 	api.HandleFunc("DELETE /api/rules/{id}", s.automations(s.handleDeleteRule))
 	api.HandleFunc("POST /api/rules/{id}/run", s.automations(s.handleRunRule))
+	api.HandleFunc("PUT /api/rules/flags", s.automations(s.handleSetFlag))
+	api.HandleFunc("DELETE /api/rules/flags/{name}", s.automations(s.handleDeleteFlag))
 	api.HandleFunc("POST /api/rules/dryrun", s.automations(s.handleDryRun))
 	api.HandleFunc("POST /api/rules/draft", s.automations(s.handleDraftRule))
 	api.HandleFunc("GET /api/rules/templates", s.automations(s.handleTemplates))
@@ -257,7 +264,7 @@ func (s *Server) spa() http.Handler {
 // content type to another origin without a CORS preflight, which we never allow.
 func requireJSON(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet && r.Method != http.MethodHead && strings.HasPrefix(r.URL.Path, "/api/") {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && strings.HasPrefix(r.URL.Path, "/api/") && !strings.HasPrefix(r.URL.Path, "/api/v1/") { // v1 takes no cookies, only keys
 			if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
 				writeErr(w, http.StatusUnsupportedMediaType, errors.New("Content-Type muss application/json sein"))
 				return

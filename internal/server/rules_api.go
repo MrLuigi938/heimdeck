@@ -31,8 +31,9 @@ type ruleTile struct {
 	Kind      string                `json:"kind"` // the integration
 	Stats     []integrations.Stat   `json:"stats"`
 	Actions   []integrations.Action `json:"actions"`
-	List      string                `json:"list,omitempty"` // the tile has a list (its title), for {Tile · Liste}
-	Down      bool                  `json:"down,omitempty"` // no answer right now: only what workflows use already is known
+	List      string                `json:"list,omitempty"`   // the tile has a list (its title), for {Tile · Liste}
+	Public    bool                  `json:"public,omitempty"` // a public address is checked, too
+	Down      bool                  `json:"down,omitempty"`   // no answer right now: only what workflows use already is known
 }
 
 // ruleTiles are the tiles a workflow may use, with their current values and
@@ -46,7 +47,7 @@ func (s *Server) ruleTiles(r *http.Request) []ruleTile {
 	out := make([]ruleTile, len(tiles))
 	var wg sync.WaitGroup
 	for i, t := range tiles {
-		out[i] = ruleTile{ID: t.ID, Name: t.Name, Group: groups[t.GroupID].board + " · " + groups[t.GroupID].name, Monitored: t.Monitor, Kind: t.Integration, Stats: []integrations.Stat{}, Actions: []integrations.Action{}}
+		out[i] = ruleTile{ID: t.ID, Name: t.Name, Group: groups[t.GroupID].board + " · " + groups[t.GroupID].name, Monitored: t.Monitor, Public: t.Monitor && t.ExternalURL != "", Kind: t.Integration, Stats: []integrations.Stat{}, Actions: []integrations.Action{}}
 		if t.ID < 0 {
 			out[i].Group = i18n.T(lang, "Info-Block")
 		}
@@ -83,6 +84,9 @@ func (s *Server) ruleTiles(r *http.Request) []ruleTile {
 	}
 	wg.Wait()
 	s.knownParts(uid(r), lang, out, func(i int) bool { return access[tiles[i].GroupID].Act && s.dockerAllowed(tiles[i]) })
+	if t, ok := s.flagTile(uid(r), lang); ok {
+		out = append(out, t)
+	}
 	return out
 }
 
@@ -161,7 +165,7 @@ func (s *Server) handleRules(w http.ResponseWriter, r *http.Request) {
 	s.rules.mu.Unlock()
 	settings := s.settingsFor(user)
 	telegram := s.notifySecrets(user).TelegramToken != "" && strings.TrimSpace(settings["telegramChat"]) != ""
-	writeJSON(w, map[string]any{"rules": rules, "log": log, "values": values, "running": running, "telegram": telegram})
+	writeJSON(w, map[string]any{"rules": rules, "log": log, "values": values, "running": running, "telegram": telegram, "flags": s.flagList(user)})
 }
 
 // ---- checking a workflow ----
@@ -174,6 +178,7 @@ type ruleCheck struct {
 	lang  string
 	self  string // the workflow's own ID
 	tiles map[int64]ruleTile
+	flags []string // the person's flags, and those this workflow sets
 	steps int
 }
 
@@ -187,9 +192,17 @@ func ruleShape(ru rule) error {
 		return bad
 	}
 	for _, tr := range ru.Triggers {
-		if !validDays(tr.Days) || tr.Kind == "time" && !hhmmRe.MatchString(tr.Time) {
+		_, dateOK := dateAt(tr, time.Now())
+		if !validDays(tr.Days) || tr.Kind == "time" && !hhmmRe.MatchString(tr.Time) || tr.Kind == "date" && (!dateOK || !hhmmRe.MatchString(tr.Time)) ||
+			tr.Kind == "every" && (tr.Every < 5 || tr.Every > 1440) || tr.Within < 0 || tr.Within > 7*1440 || tr.Shift < -720 || tr.Shift > 720 {
 			return bad
 		}
+	}
+	condOK := func(c ruleCond) bool {
+		return validDays(c.Days) && (c.Kind != "time" || hhmmRe.MatchString(c.From) && hhmmRe.MatchString(c.To))
+	}
+	if !ruleOK(ru.Conds, condOK) {
+		return bad
 	}
 	n, ok := 0, true
 	var check func(list []ruleAction, depth int)
@@ -197,7 +210,13 @@ func ruleShape(ru rule) error {
 		for _, a := range list {
 			n++
 			u, err := url.Parse(a.URL)
+			_, headErr := parseHeaders(a.Headers)
+			_, nameErr := flagName(a.Flag)
 			switch {
+			case a.If != nil && !condOK(*a.If), a.Kind == "until" && (a.If == nil || a.Minutes < 1 || a.Minutes > maxWait), headErr != nil,
+				a.Kind == "ask" && (len(a.Options) == 0 || len(a.Options) > maxOptions || a.Minutes < 0 || a.Minutes > maxWait), a.Kind == "flag" && nameErr != nil:
+				ok = false
+				return
 			case n > maxSteps, depth > 1, a.Kind == "if" && (a.If == nil || depth > 0), a.Kind == "wait" && (a.Minutes < 1 || a.Minutes > maxWait),
 				a.Kind == "http" && (err != nil || u.Scheme != "http" && u.Scheme != "https"):
 				ok = false
@@ -211,6 +230,10 @@ func ruleShape(ru rule) error {
 		return bad
 	}
 	return nil
+}
+
+func ruleOK(conds []ruleCond, ok func(ruleCond) bool) bool {
+	return !slices.ContainsFunc(conds, func(c ruleCond) bool { return !ok(c) })
 }
 
 func validDays(days []int) bool {
@@ -235,13 +258,25 @@ func (s *Server) checkRule(r *http.Request, ru *rule) error {
 	for _, t := range s.ruleTiles(r) {
 		c.tiles[t.ID] = t
 	}
+	for name := range s.flagsOf(c.user) {
+		c.flags = append(c.flags, name)
+	}
+	walkSteps(ru.Steps, func(a ruleAction) {
+		if name, err := flagName(a.Flag); a.Kind == "flag" && err == nil {
+			c.flags = append(c.flags, name)
+		}
+	})
 	if len(ru.Triggers) == 0 || len(ru.Triggers) > maxTriggers {
 		return errors.New("Bitte 1 bis 5 Auslöser angeben")
 	}
 	if ru.All && ru.manual() {
 		return errors.New("„Von Hand starten“ lässt sich nicht mit „und“ verbinden – bitte „oder“ wählen")
 	}
+	if ru.All && slices.ContainsFunc(ru.Triggers, func(t ruleTrigger) bool { return t.Kind == "call" }) {
+		return errors.New("„Ein anderes Programm ruft“ lässt sich nicht mit „und“ verbinden – bitte „oder“ wählen")
+	}
 	ru.All = ru.All && len(ru.Triggers) > 1
+	ru.AnyCond = ru.AnyCond && len(ru.Conds) > 1
 	ru.Layout = tidyLayout(ru.Layout)
 	for i := range ru.Triggers {
 		if err := c.trigger(&ru.Triggers[i]); err != nil {
@@ -258,6 +293,9 @@ func (s *Server) checkRule(r *http.Request, ru *rule) error {
 		return errors.New("Höchstens 5 Bedingungen")
 	}
 	for i := range ru.Conds {
+		if k := ru.Conds[i].Kind; k == "failed" || k == "result" {
+			return errors.New("Wie ein Schritt ausging, weiß man erst danach – bitte als „Wenn … dann“ unter den Schritten")
+		}
 		if err := c.cond(&ru.Conds[i]); err != nil {
 			return err
 		}
@@ -292,8 +330,33 @@ func (c *ruleCheck) trigger(tr *ruleTrigger) error {
 			return errors.New("ungültiger Wochentag")
 		}
 		*tr = ruleTrigger{Kind: "time", Time: tr.Time, Days: tr.Days}
-	case "manual":
-		*tr = ruleTrigger{Kind: "manual"}
+	case "every":
+		if tr.Every < 5 || tr.Every > 1440 {
+			return errors.New("Bitte einen Abstand von 5 Minuten bis 24 Stunden angeben")
+		}
+		*tr = ruleTrigger{Kind: "every", Every: tr.Every}
+	case "date":
+		if !hhmmRe.MatchString(tr.Time) {
+			return errors.New("Bitte eine Uhrzeit wie 07:00 angeben")
+		}
+		if _, ok := dateAt(*tr, time.Now()); !ok {
+			return errors.New("Bitte ein Datum angeben")
+		}
+		*tr = ruleTrigger{Kind: "date", Date: tr.Date, Time: tr.Time, Yearly: tr.Yearly}
+	case "sun":
+		t, err := c.weather(tr.Tile)
+		if err != nil {
+			return err
+		}
+		if !validDays(tr.Days) || tr.Shift < -720 || tr.Shift > 720 {
+			return errors.New("Bitte höchstens 12 Stunden vor oder nach der Sonne angeben")
+		}
+		if tr.Event != "set" {
+			tr.Event = "rise"
+		}
+		*tr = ruleTrigger{Kind: "sun", Tile: t.ID, Name: t.Name, Event: tr.Event, Shift: tr.Shift, Days: tr.Days}
+	case "manual", "call":
+		*tr = ruleTrigger{Kind: tr.Kind}
 	case "ai":
 		u, _ := c.s.store.User(c.user)
 		if c.s.aiFor(u) == nil || !c.s.aiConfig().Dashboard {
@@ -308,7 +371,7 @@ func (c *ruleCheck) trigger(tr *ruleTrigger) error {
 			every = 60
 		}
 		*tr = ruleTrigger{Kind: "ai", Prompt: prompt, Every: every}
-	case "down", "up", "value", "item", "camera", "webhook":
+	case "down", "up", "value", "trend", "forecast", "item", "camera", "webhook":
 		t, ok := c.tiles[tr.Tile]
 		if !ok {
 			return errors.New("Bitte eine Kachel wählen")
@@ -319,6 +382,10 @@ func (c *ruleCheck) trigger(tr *ruleTrigger) error {
 			if !t.Monitored {
 				return errors.New("Diese Kachel wird nicht überwacht – in ihren Einstellungen die Online-Prüfung einschalten")
 			}
+			if tr.Ext && !t.Public {
+				return errors.New("Diese Kachel hat keine öffentliche Adresse")
+			}
+			clean.Ext = tr.Ext
 			if tr.Kind == "down" {
 				clean.For = tr.For
 				if clean.For < 1 || clean.For > 1440 {
@@ -326,11 +393,36 @@ func (c *ruleCheck) trigger(tr *ruleTrigger) error {
 				}
 			}
 		case "value":
+			if tr.Op == "change" {
+				if !hasStat(t, tr.Stat) {
+					return errors.New("Bitte einen Wert der Kachel wählen")
+				}
+				clean.Stat, clean.Op = tr.Stat, tr.Op
+				break
+			}
 			if err := c.value(t, tr.Stat, &tr.Op, tr.Value); err != nil {
 				return err
 			}
 			clean.Stat, clean.Op, clean.Value = tr.Stat, tr.Op, tr.Value
 			clean.For = min(max(tr.For, 0), 1440) // 0: as soon as it is past the limit
+		case "trend", "forecast":
+			if t.ID <= 0 {
+				return errors.New("Dafür zeichnet Heimdeck den Wert auf – das geht nur bei Kacheln, nicht bei Info-Blöcken und Merkern")
+			}
+			if tr.Op != "<" {
+				tr.Op = ">"
+			}
+			if err := c.value(t, tr.Stat, &tr.Op, tr.Value); err != nil {
+				return err
+			}
+			lo, hi := 15, 7*1440 // minutes back
+			if tr.Kind == "forecast" {
+				lo, hi = 1, 90 // days ahead
+			}
+			if tr.Within < lo || tr.Within > hi {
+				return errors.New("Bitte einen Zeitraum angeben: 15 Minuten bis 7 Tage zurück, oder 1 bis 90 Tage voraus")
+			}
+			clean.Stat, clean.Op, clean.Value, clean.Within = tr.Stat, tr.Op, tr.Value, tr.Within
 		case "item":
 			if t.List == "" {
 				return errors.New("Diese Kachel hat keine Liste – bitte eine Kachel mit Einträgen wählen (z. B. Downloads, Anfragen)")
@@ -363,19 +455,71 @@ func (c *ruleCheck) trigger(tr *ruleTrigger) error {
 
 // value checks a comparison with one of the tile's values.
 func (c *ruleCheck) value(t ruleTile, stat string, op *string, limit string) error {
-	if !slices.ContainsFunc(t.Stats, func(st integrations.Stat) bool { return sameLabel(st.Label, stat) }) {
+	if !hasStat(t, stat) {
 		return errors.New("Bitte einen Wert der Kachel wählen")
 	}
-	if *op != "<" && *op != "=" {
-		*op = ">"
+	return limitOK(op, limit, c.lang)
+}
+
+func hasStat(t ruleTile, stat string) bool {
+	return slices.ContainsFunc(t.Stats, func(st integrations.Stat) bool { return sameLabel(st.Label, stat) })
+}
+
+// limitOK: above and below need a number, the other comparisons take words, too.
+func limitOK(op *string, limit, lang string) error {
+	if *op = validOp(*op); *op == "change" {
+		return errors.New("„ändert sich“ gibt es nur als Auslöser")
 	}
-	if _, ok := parseQuantity(limit, c.lang); !ok {
-		return errors.New("Bitte eine Grenze als Zahl angeben, z. B. 90 % oder 100 GB")
+	if *op == ">" || *op == "<" {
+		if _, ok := parseQuantity(limit, lang); !ok {
+			return errors.New("Bitte eine Grenze als Zahl angeben, z. B. 90 % oder 100 GB")
+		}
+	} else if l := len([]rune(strings.TrimSpace(limit))); l == 0 || l > maxFlagLen {
+		return errors.New("Bitte angeben, womit verglichen wird, z. B. offen")
 	}
 	return nil
 }
 
+// weather finds the weather tile or block whose place tells where the sun is.
+func (c *ruleCheck) weather(id int64) (ruleTile, error) {
+	t, ok := c.tiles[id]
+	if !ok || t.Kind != "weather" {
+		return t, errors.New("Für die Sonne braucht es einen Ort – bitte eine Wetter-Kachel oder einen Wetter-Block wählen")
+	}
+	if _, _, ok := c.s.sunPlace(c.user, id, c.lang); !ok {
+		return t, errors.New("Der Ort des Wetters wurde nicht gefunden – bitte später noch einmal versuchen oder Koordinaten eintragen")
+	}
+	return t, nil
+}
+
 func (c *ruleCheck) cond(cd *ruleCond) error {
+	switch cd.Kind {
+	case "time":
+		if !hhmmRe.MatchString(cd.From) || !hhmmRe.MatchString(cd.To) || !validDays(cd.Days) {
+			return errors.New("Für das Zeitfenster bitte Beginn und Ende angeben, z. B. 22:00 bis 06:00")
+		}
+		*cd = ruleCond{Kind: "time", From: cd.From, To: cd.To, Days: cd.Days}
+		return nil
+	case "sun":
+		t, err := c.weather(cd.Tile)
+		if err != nil {
+			return err
+		}
+		if cd.Event != "night" {
+			cd.Event = "day"
+		}
+		*cd = ruleCond{Kind: "sun", Tile: t.ID, Name: t.Name, Event: cd.Event}
+		return nil
+	case "failed":
+		*cd = ruleCond{Kind: "failed"}
+		return nil
+	case "result":
+		if err := limitOK(&cd.Op, cd.Value, c.lang); err != nil {
+			return err
+		}
+		*cd = ruleCond{Kind: "result", Op: cd.Op, Value: strings.TrimSpace(cd.Value)}
+		return nil
+	}
 	t, ok := c.tiles[cd.Tile]
 	if !ok {
 		return errors.New("Bitte eine Kachel wählen")
@@ -385,7 +529,10 @@ func (c *ruleCheck) cond(cd *ruleCond) error {
 		if !t.Monitored {
 			return errors.New("Diese Kachel wird nicht überwacht – in ihren Einstellungen die Online-Prüfung einschalten")
 		}
-		*cd = ruleCond{Kind: cd.Kind, Tile: cd.Tile, Name: t.Name}
+		if cd.Ext && !t.Public {
+			return errors.New("Diese Kachel hat keine öffentliche Adresse")
+		}
+		*cd = ruleCond{Kind: cd.Kind, Tile: cd.Tile, Name: t.Name, Ext: cd.Ext}
 	case "value":
 		if err := c.value(t, cd.Stat, &cd.Op, cd.Value); err != nil {
 			return err
@@ -411,7 +558,73 @@ func (c *ruleCheck) stepList(list []ruleAction, depth int) error {
 }
 
 func (c *ruleCheck) step(a *ruleAction, depth int) error {
+	retry, onFail := min(max(a.Retry, 0), maxRetry), ""
+	if a.OnFail == "stop" {
+		onFail = "stop"
+	}
 	switch a.Kind {
+	case "until":
+		if a.If == nil || a.If.Kind == "failed" || a.If.Kind == "result" {
+			return errors.New("Bitte eine Bedingung wählen")
+		}
+		cd := *a.If
+		if err := c.cond(&cd); err != nil {
+			return err
+		}
+		if a.Minutes < 1 || a.Minutes > maxWait {
+			return errors.New("Bitte eine Wartezeit von 1 Minute bis 24 Stunden angeben")
+		}
+		*a = ruleAction{Kind: "until", If: &cd, Minutes: a.Minutes, OnFail: onFail}
+	case "ask":
+		text := strings.TrimSpace(a.Text)
+		if text == "" || len([]rune(text)) > 1000 {
+			return errors.New("Bitte eine Frage angeben (bis 1000 Zeichen)")
+		}
+		if err := c.checkPlaceholders(text); err != nil {
+			return err
+		}
+		var options []string
+		for _, o := range a.Options {
+			if o = strings.Join(strings.Fields(o), " "); o != "" && !slices.Contains(options, o) {
+				options = append(options, o)
+			}
+		}
+		if len(options) < 1 || len(options) > maxOptions || slices.ContainsFunc(options, func(o string) bool { return len([]rune(o)) > 40 }) {
+			return errors.New("Bitte 1 bis 4 verschiedene Antworten angeben (je bis 40 Zeichen)")
+		}
+		if a.Minutes < 1 || a.Minutes > maxWait {
+			a.Minutes = untilDefault
+		}
+		*a = ruleAction{Kind: "ask", Text: text, Options: options, Minutes: a.Minutes, OnFail: onFail}
+	case "ai":
+		text := strings.TrimSpace(a.Text)
+		if text == "" || len([]rune(text)) > 2000 {
+			return errors.New("Bitte der KI sagen, was sie schreiben soll (bis 2000 Zeichen)")
+		}
+		u, _ := c.s.store.User(c.user)
+		if c.s.aiFor(u) == nil || !c.s.aiConfig().Dashboard {
+			return errors.New("Dafür muss ein Admin der KI die Daten des Dashboards erlauben (Einstellungen → KI).")
+		}
+		if err := c.checkPlaceholders(text); err != nil {
+			return err
+		}
+		*a = ruleAction{Kind: "ai", Text: text, Report: a.Report, Retry: retry, OnFail: onFail}
+	case "flag":
+		name, err := flagName(a.Flag)
+		if err != nil {
+			return err
+		}
+		if a.Op != "+" && a.Op != "-" {
+			a.Op = "="
+		}
+		value := strings.TrimSpace(a.Value)
+		if len([]rune(value)) > maxFlagLen {
+			return errors.New("Der Wert ist zu lang (bis 200 Zeichen)")
+		}
+		if err := c.checkPlaceholders(value); err != nil {
+			return err
+		}
+		*a = ruleAction{Kind: "flag", Flag: name, Op: a.Op, Value: value}
 	case "notify":
 		text := strings.TrimSpace(a.Text)
 		if len([]rune(text)) > 1000 {
@@ -442,7 +655,7 @@ func (c *ruleCheck) step(a *ruleAction, depth int) error {
 		}
 		var channels []string
 		for _, ch := range a.Channels {
-			if (ch == "telegram" || ch == "discord" || ch == "ntfy") && !slices.Contains(channels, ch) {
+			if (ch == "telegram" || ch == "discord" || ch == "ntfy" || ch == "browser") && !slices.Contains(channels, ch) {
 				channels = append(channels, ch)
 			}
 		}
@@ -454,7 +667,7 @@ func (c *ruleCheck) step(a *ruleAction, depth int) error {
 			return errors.New("Bitte eine Adresse wie https://beispiel.de/hook angeben")
 		}
 		method := strings.ToUpper(strings.TrimSpace(a.Method))
-		if method != "GET" && method != "POST" && method != "PUT" {
+		if !slices.Contains([]string{"GET", "POST", "PUT", "PATCH", "DELETE"}, method) {
 			method = "POST"
 		}
 		body := strings.TrimSpace(a.Text)
@@ -467,7 +680,14 @@ func (c *ruleCheck) step(a *ruleAction, depth int) error {
 		if method == "GET" {
 			body = ""
 		}
-		*a = ruleAction{Kind: "http", URL: raw, Method: method, Text: body}
+		if _, err := parseHeaders(a.Headers); err != nil {
+			return err
+		}
+		pick := strings.TrimSpace(a.Pick)
+		if len([]rune(pick)) > 200 || len(a.Headers) > 8000 {
+			return errors.New("Der Text ist zu lang")
+		}
+		*a = ruleAction{Kind: "http", URL: raw, Method: method, Text: body, Headers: strings.TrimSpace(a.Headers), Pick: pick, Retry: retry, OnFail: onFail}
 	case "scene":
 		scene, ok := c.s.sceneOf(c.user, a.Scene)
 		if !ok || c.self != "" && scene.ID == c.self {
@@ -491,7 +711,7 @@ func (c *ruleCheck) step(a *ruleAction, depth int) error {
 		if chosen == nil {
 			return errors.New("Diesen Knopf hat die Kachel gerade nicht – ist der Dienst erreichbar, und darfst du ihre Knöpfe benutzen?")
 		}
-		*a = ruleAction{Kind: "button", Tile: a.Tile, Action: chosen.ID, Params: chosen.Params, Label: chosen.Label + " · " + t.Name, Confirm: chosen.Confirm}
+		*a = ruleAction{Kind: "button", Tile: a.Tile, Action: chosen.ID, Params: chosen.Params, Label: chosen.Label + " · " + t.Name, Confirm: chosen.Confirm, Retry: retry, OnFail: onFail}
 	case "wait":
 		if a.Minutes < 1 || a.Minutes > maxWait {
 			return errors.New("Bitte eine Wartezeit von 1 Minute bis 24 Stunden angeben")
@@ -564,6 +784,7 @@ func (s *Server) handleSaveRule(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err)
 		return
 	}
+	s.newFlags(user, ru)
 	slog.Info("Automation gespeichert", "regel", ru.Name, "auslöser", len(ru.Triggers), "schritte", len(ru.Steps), "benutzer", s.username(r))
 	writeJSON(w, ru)
 }
@@ -695,6 +916,9 @@ func (s *Server) handleDryRun(w http.ResponseWriter, r *http.Request) {
 		var v bool
 		switch tr.Kind {
 		case "value":
+			if tr.Op == "change" {
+				continue
+			}
 			h, _, _, ok := s.valueHolds(user, tr.Tile, tr.Stat, tr.Op, tr.Value, lang)
 			if !ok {
 				continue
@@ -704,10 +928,28 @@ func (s *Server) handleDryRun(w http.ResponseWriter, r *http.Request) {
 			s.mu.Lock()
 			st, checked := s.latest[tr.Tile]
 			s.mu.Unlock()
-			if !checked {
+			if !checked || tr.Ext && st.Ext == nil {
 				continue
 			}
+			if tr.Ext {
+				st.Online = st.Ext.Online
+			}
 			v = st.Online == (tr.Kind == "up")
+		case "trend", "forecast":
+			// "How is it now" for the person, also while there is no answer yet.
+			_, value, ok := s.valueOf(user, tr.Tile, tr.Stat, lang)
+			h, why, known := false, "", false
+			if ok && tr.Kind == "trend" {
+				h, why, known = s.trend(tr, value, time.Now(), lang)
+			} else if ok {
+				h, why, known = s.forecast(tr, value, time.Now(), lang)
+			}
+			if !known {
+				lines = append(lines, "… "+i18n.T(lang, "%s: noch nicht lange genug aufgezeichnet", tr.Name+" · "+tr.Stat))
+				continue
+			}
+			lines = append(lines, map[bool]string{true: "✔ ", false: "✖ "}[h]+tr.Name+" · "+tr.Stat+": "+why)
+			v = h
 		default:
 			continue
 		}
@@ -727,7 +969,7 @@ func (s *Server) handleDryRun(w http.ResponseWriter, r *http.Request) {
 	if branches == nil {
 		branches = []bool{}
 	}
-	writeJSON(w, map[string]any{"lines": lines, "conds": s.condsHold(user, lang, ru.Conds), "condList": conds, "triggers": triggers, "branches": branches})
+	writeJSON(w, map[string]any{"lines": lines, "conds": s.condsHold(user, lang, ru), "condList": conds, "triggers": triggers, "branches": branches})
 }
 
 // ---- the AI drafts a workflow ----
@@ -776,6 +1018,9 @@ func (s *Server) draftRule(r *http.Request, u store.User, text string, current *
 		if t.Monitored {
 			cat.WriteString(", monitored")
 		}
+		if t.Public {
+			cat.WriteString(", public")
+		}
 		if len(t.Stats) > 0 {
 			var vals []string
 			for _, st := range t.Stats {
@@ -801,7 +1046,7 @@ func (s *Server) draftRule(r *http.Request, u store.User, text string, current *
 	watchHint := ""
 	if s.aiConfig().Dashboard {
 		watchHint = " · {\"kind\":\"ai\",\"prompt\":\"when the AI watcher should report, in the person's words\",\"every\":15, 30, 60, 180, 360 or 1440} " +
-			"(the AI looks at the dashboard every so many minutes; a workflow with it may only have notify, wait and if steps)"
+			"(the AI looks at the dashboard every so many minutes; a workflow with it may only have notify, wait, until, ask, ai and if steps)"
 	}
 	var sceneNames []string
 	for _, sc := range s.scenes(u.ID, "") {
@@ -810,14 +1055,20 @@ func (s *Server) draftRule(r *http.Request, u store.User, text string, current *
 	system := "You turn a description into a Heimdeck workflow (an automation of a home dashboard). Answer with ONE JSON object only, no text around it.\n" +
 		"Shape: {\"name\":\"short name\",\"triggers\":[…],\"all\":false,\"only\":{\"from\":\"HH:MM\",\"to\":\"HH:MM\",\"days\":[…]},\"conds\":[…],\"steps\":[…],\"cooldown\":minutes}\n" +
 		"Triggers (any one starts the workflow): {\"kind\":\"time\",\"time\":\"HH:MM\",\"days\":[1,2,3,4,5]} (days 0=Sunday … 6=Saturday, empty = every day) · " +
-		"{\"kind\":\"down\",\"tile\":ID,\"for\":minutes} (a monitored service stops answering) · {\"kind\":\"up\",\"tile\":ID} · " +
-		"{\"kind\":\"value\",\"tile\":ID,\"stat\":\"exact value label\",\"op\":\">\" or \"<\",\"value\":\"90 %\"} · " +
+		"{\"kind\":\"every\",\"every\":minutes 5 to 1440} (at regular intervals) · {\"kind\":\"date\",\"date\":\"YYYY-MM-DD\",\"time\":\"HH:MM\",\"yearly\":false} · " +
+		"{\"kind\":\"sun\",\"tile\":ID of a weather tile,\"event\":\"rise\" or \"set\",\"shift\":minutes after it, negative = before} · " +
+		"{\"kind\":\"down\",\"tile\":ID,\"for\":minutes} (a monitored service stops answering) · {\"kind\":\"up\",\"tile\":ID} (both with \"ext\":true for the public address, only tiles marked public) · " +
+		"{\"kind\":\"value\",\"tile\":ID,\"stat\":\"exact value label\",\"op\":\">\", \"<\", \"=\", \"!=\", \"has\" (contains) or \"change\" (any change, no value),\"value\":\"90 %\" or a word like \"open\"} · " +
+		"{\"kind\":\"trend\",\"tile\":ID,\"stat\":…,\"op\":\">\" rises or \"<\" falls,\"value\":\"by how much, e.g. 5 or 10 %\",\"within\":minutes 15 to 10080} · " +
+		"{\"kind\":\"forecast\",\"tile\":ID,\"stat\":…,\"op\":\">\" or \"<\",\"value\":\"95 %\",\"within\":days 1 to 90} (at its present speed the value reaches the limit within so many days) · " +
 		"{\"kind\":\"camera\",\"tile\":ID,\"event\":\"\" or \"Person\", \"Klingel\" (doorbell), \"Bewegung\" (motion), \"Fahrzeug\", \"Tier\"} · " +
-		"{\"kind\":\"webhook\",\"tile\":ID,\"match\":\"text in the message or empty\"} · {\"kind\":\"item\",\"tile\":ID of a tile with a list,\"gone\":false,\"match\":\"\"} (a new entry appears in the tile's list, e.g. a new request; with \"gone\":true an entry leaves it, e.g. a download finished) · {\"kind\":\"manual\"} (started by hand: a scene)" + watchHint + ". A value trigger may have \"for\":minutes – the value has to stay past the limit that long.\n" +
-		"Triggers are joined by \"or\" (any one starts it); with \"all\":true by \"and\": it starts when one happens while all the others hold (e.g. at 20:00 and Jellyfin streams > 0). \"only\" (optional) limits the automatic triggers to a time window and days. Conditions (all must hold): {\"kind\":\"value\",\"tile\":ID,\"stat\":…,\"op\":…,\"value\":…} · {\"kind\":\"online\",\"tile\":ID} · {\"kind\":\"offline\",\"tile\":ID}.\n" +
+		"{\"kind\":\"webhook\",\"tile\":ID,\"match\":\"text in the message or empty\"} · {\"kind\":\"item\",\"tile\":ID of a tile with a list,\"gone\":false,\"match\":\"\"} (a new entry appears in the tile's list, e.g. a new request; with \"gone\":true an entry leaves it, e.g. a download finished) · {\"kind\":\"manual\"} (started by hand: a scene) · {\"kind\":\"call\"} (another program starts it over the API)" + watchHint + ". A value trigger may have \"for\":minutes – the value has to stay past the limit that long.\n" +
+		"Triggers are joined by \"or\" (any one starts it); with \"all\":true by \"and\": it starts when one happens while all the others hold (e.g. at 20:00 and Jellyfin streams > 0). \"only\" (optional) limits the automatic triggers to a time window and days. Conditions (all must hold, with \"anyCond\":true one is enough): {\"kind\":\"value\",\"tile\":ID,\"stat\":…,\"op\":…,\"value\":…} · {\"kind\":\"online\",\"tile\":ID} · {\"kind\":\"offline\",\"tile\":ID} · {\"kind\":\"time\",\"from\":\"HH:MM\",\"to\":\"HH:MM\",\"days\":[]} · {\"kind\":\"sun\",\"tile\":ID of a weather tile,\"event\":\"day\" or \"night\"}.\n" +
 		"Steps, in order: {\"kind\":\"notify\",\"text\":\"message\",\"report\":false,\"camera\":ID of a camera tile or 0} · {\"kind\":\"button\",\"tile\":ID,\"button\":number from the tile's buttons} · " +
-		"{\"kind\":\"http\",\"method\":\"POST\",\"url\":\"https://…\",\"text\":\"body\"} (calls an address, e.g. a Home Assistant webhook) · {\"kind\":\"scene\",\"scene\":\"name\"} · {\"kind\":\"wait\",\"minutes\":N} · {\"kind\":\"if\",\"if\":condition,\"then\":[steps],\"else\":[steps]} (no if inside an if).\n" +
-		"A notify text may contain building blocks that are filled in when it is sent: {tile name · value label} (a value listed below), {tile name · Liste} (the tile's list, e.g. what is playing; only for tiles with a list), {tile name · Status} (reachable or not), {Grund} (why it started), {Eintrag} (the new or finished entry, or the webhook message), {Uhrzeit}, {Datum}. A notify step may have \"channels\":[\"telegram\"] (or discord, ntfy) to go only there, and \"review\":true for the AI's review of the week. Use them whenever the message should say what is going on, e.g. \"Jellyfin: {Jellyfin · Liste} – CPU {Proxmox · CPU}\".\n" +
+		"{\"kind\":\"http\",\"method\":\"POST\",\"url\":\"https://…\",\"text\":\"body\"} (calls an address, e.g. a Home Assistant webhook) · {\"kind\":\"scene\",\"scene\":\"name\"} · {\"kind\":\"wait\",\"minutes\":N} · {\"kind\":\"until\",\"if\":condition,\"minutes\":at most N,\"onFail\":\"stop\" to end the workflow when the time is over} (waits until the condition holds) · " +
+		"{\"kind\":\"ask\",\"text\":\"question\",\"options\":[\"Yes\",\"No\"],\"minutes\":60} (asks in Telegram; the answer is the result) · {\"kind\":\"ai\",\"text\":\"what the AI should write\",\"report\":true if it needs the whole dashboard} (its text is the result) · " +
+		"{\"kind\":\"flag\",\"flag\":\"name\",\"op\":\"=\", \"+\" or \"-\",\"value\":\"on\"} (keeps a value of the person's own; flags are listed below as values of the tile with kind flags) · {\"kind\":\"if\",\"if\":condition,\"then\":[steps],\"else\":[steps]} (no if inside an if; an if step may also use the conditions {\"kind\":\"result\",\"op\":\"=\",\"value\":\"Yes\"} – what the last ask, ai or http step brought – and {\"kind\":\"failed\"} – the last step failed). button, http and ai steps may have \"retry\":0 to 5 and \"onFail\":\"stop\".\n" +
+		"A notify text may contain building blocks that are filled in when it is sent: {tile name · value label} (a value listed below), {tile name · Liste} (the tile's list, e.g. what is playing; only for tiles with a list), {tile name · Status} (reachable or not), {Grund} (why it started), {Eintrag} (the new or finished entry, or the webhook message), {Ergebnis} (the result of the last ask, ai or http step), {Uhrzeit}, {Datum}. A notify step may have \"channels\":[\"telegram\"] (or discord, ntfy, browser) to go only there, and \"review\":true for the AI's review of the week. Use them whenever the message should say what is going on, e.g. \"Jellyfin: {Jellyfin · Liste} – CPU {Proxmox · CPU}\".\n" +
 		"Use only the tiles, value labels, buttons and scenes listed below, with their exact IDs, labels and numbers. If something asked for does not exist, leave it out and add a notify step that says what is missing. " +
 		"Write names and messages in " + aiLanguage(lang) + ".\n\nTiles:\n" + cat.String()
 	if len(sceneNames) > 0 {

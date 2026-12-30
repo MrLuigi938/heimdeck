@@ -35,6 +35,10 @@ type runRecord struct {
 	Results []string `json:"results"`
 	OK      bool     `json:"ok"`
 	Started int64    `json:"started"`
+	Times   []int64  `json:"times,omitempty"`
+	Result  string   `json:"result,omitempty"`
+	Failed  bool     `json:"failed,omitempty"`
+	Again   bool     `json:"again,omitempty"` // the step itself goes on, until Wake (wait until, a question)
 }
 
 var runsMu sync.Mutex
@@ -63,12 +67,19 @@ func (s *Server) saveRunRecords(user int64, recs map[string]runRecord) {
 
 // persist keeps where the run stands (only for real runs, not scenes inside scenes'
 // own records – each run keeps its own).
-func (w *wfRun) persist(at []int, wake time.Time, ask bool) {
+func (w *wfRun) persist(at []int, wake time.Time, ask bool) { w.record(at, wake, ask, false) }
+
+// persistAgain keeps a step that goes on itself after a restart, until end.
+func (w *wfRun) persistAgain(at []int, end time.Time) { w.record(at, end, false, true) }
+
+func (w *wfRun) record(at []int, wake time.Time, ask, again bool) {
 	if w.mode == runDry {
 		return
 	}
+	w.stamp()
 	rec := runRecord{Rule: w.r.ID, Rev: ruleRev(w.r), Why: w.why, Entry: w.entry, Mode: int(w.mode), At: at, Ask: ask,
-		Results: append([]string(nil), w.results...), OK: w.ok, Started: w.started.Unix()}
+		Results: append([]string(nil), w.results...), OK: w.ok, Started: w.started.Unix(),
+		Times: append([]int64(nil), w.times...), Result: w.result, Failed: w.lastFailed, Again: again}
 	if !wake.IsZero() {
 		rec.Wake = wake.Unix()
 	}
@@ -148,7 +159,7 @@ func (w *wfRun) sendNow() {
 // resume goes on where the record says: after a wait (once it is over), at
 // a question (asked again), after a scene.
 func (w *wfRun) resume(rec *runRecord) {
-	if wake := time.Unix(rec.Wake, 0); !rec.Ask && rec.Wake > 0 && time.Now().Before(wake) {
+	if wake := time.Unix(rec.Wake, 0); !rec.Ask && !rec.Again && rec.Wake > 0 && time.Now().Before(wake) {
 		sleepCtx(w.ctx, time.Until(wake))
 		if w.ctx.Err() != nil {
 			return
@@ -166,6 +177,9 @@ func (w *wfRun) resume(rec *runRecord) {
 			next = 1
 			w.results = append(w.results, "✖ "+i18n.T(w.lang, "%s: abgelehnt oder keine Antwort", stepLabelAt(w.r, at)))
 		}
+	}
+	if rec.Again {
+		next, w.goOnUntil = 0, time.Unix(rec.Wake, 0)
 	}
 	top := at[0]
 	if len(at) == 3 {

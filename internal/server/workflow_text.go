@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -52,7 +53,7 @@ func splitPlaceholder(p string) (tile, part string, ok bool) {
 }
 
 func isGeneral(p string) bool {
-	return placeholderWord(p, "grund", "reason", "uhrzeit", "time", "datum", "date", "eintrag", "entry")
+	return placeholderWord(p, "grund", "reason", "uhrzeit", "time", "datum", "date", "eintrag", "entry", "ergebnis", "result", "antwort", "answer")
 }
 
 func isList(part string) bool   { return placeholderWord(part, "liste", "list", "einträge", "entries") }
@@ -123,6 +124,8 @@ func (w *wfRun) placeholder(p string) (string, bool) {
 		return firstNonEmptyStr(w.why, i18n.T(lang, "Von Hand gestartet")), true
 	case placeholderWord(p, "eintrag", "entry"):
 		return firstNonEmptyStr(w.entry, "–"), true
+	case placeholderWord(p, "ergebnis", "result", "antwort", "answer"):
+		return firstNonEmptyStr(w.result, "–"), true
 	case placeholderWord(p, "uhrzeit", "time"):
 		return time.Now().Format("15:04"), true
 	case placeholderWord(p, "datum", "date"):
@@ -134,6 +137,13 @@ func (w *wfRun) placeholder(p string) (string, bool) {
 	name, part, ok := splitPlaceholder(p)
 	if !ok {
 		return "", false
+	}
+	if isFlags(name) {
+		for k, f := range w.s.flagsOf(w.user) {
+			if strings.EqualFold(k, part) {
+				return firstNonEmptyStr(f.Value, "–"), true
+			}
+		}
 	}
 	t, ok := w.tile(name)
 	if !ok {
@@ -239,6 +249,9 @@ func (c *ruleCheck) checkPlaceholders(text string) error {
 		name, part, ok := splitPlaceholder(p)
 		if !ok {
 			return fmt.Errorf("%s", i18n.T(c.lang, "Den Baustein %s kenne ich nicht – so geht es: {Kachel · Wert}, {Kachel · Liste}, {Kachel · Status}, {Grund}, {Uhrzeit}", m[0]))
+		}
+		if isFlags(name) && slices.ContainsFunc(c.flags, func(f string) bool { return strings.EqualFold(f, part) }) {
+			continue
 		}
 		var t *ruleTile
 		for id := range c.tiles {

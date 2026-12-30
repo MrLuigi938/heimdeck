@@ -274,8 +274,13 @@ func daysText(lang string, days []int) string {
 }
 
 func opText(op string) string {
-	if op == "<" || op == "=" {
+	switch op {
+	case "<", "=":
 		return op
+	case "!=":
+		return "≠"
+	case "has":
+		return "∋"
 	}
 	return ">"
 }
@@ -287,11 +292,33 @@ func triggerLine(lang string, tr ruleTrigger) string {
 			return "🕑 " + i18n.T(lang, "%s um %s", d, tr.Time)
 		}
 		return "🕑 " + i18n.T(lang, "Täglich um %s", tr.Time)
+	case "every":
+		return "🕑 " + everyText(lang, tr.Every)
+	case "date":
+		at, _ := dateAt(tr, time.Now())
+		if tr.Yearly {
+			return "🕑 " + i18n.T(lang, "Jedes Jahr am %s um %s", at.Format("02.01."), tr.Time)
+		}
+		return "🕑 " + i18n.T(lang, "Am %s um %s", at.Format("02.01.2006"), tr.Time)
+	case "sun":
+		return "☀ " + sunText(lang, tr.Event, tr.Shift)
+	case "call":
+		return "🔌 " + i18n.T(lang, "Ein anderes Programm ruft")
+	case "trend":
+		if tr.Op == "<" {
+			return "📉 " + i18n.T(lang, "%s fällt um %s in %s", tr.Name+" · "+tr.Stat, tr.Value, spanText(lang, tr.Within))
+		}
+		return "📈 " + i18n.T(lang, "%s steigt um %s in %s", tr.Name+" · "+tr.Stat, tr.Value, spanText(lang, tr.Within))
+	case "forecast":
+		return "📈 " + i18n.T(lang, "%s erreicht %s in %d Tagen", tr.Name+" · "+tr.Stat, tr.Value, tr.Within)
 	case "down":
-		return "🔴 " + i18n.T(lang, "%s antwortet %d Min. nicht", tr.Name, max(tr.For, 1))
+		return "🔴 " + i18n.T(lang, "%s antwortet %d Min. nicht", tr.Name+extText(lang, tr.Ext), max(tr.For, 1))
 	case "up":
-		return "🟢 " + i18n.T(lang, "%s ist wieder erreichbar", tr.Name)
+		return "🟢 " + i18n.T(lang, "%s ist wieder erreichbar", tr.Name+extText(lang, tr.Ext))
 	case "value":
+		if tr.Op == "change" {
+			return "🔁 " + i18n.T(lang, "%s ändert sich", tr.Name+" · "+tr.Stat)
+		}
 		return "📈 " + tr.Name + " · " + tr.Stat + " " + opText(tr.Op) + " " + tr.Value
 	case "camera":
 		return "📹 " + tr.Name + ": " + i18n.T(lang, firstNonEmptyStr(tr.Event, "jedes Ereignis"))
@@ -313,12 +340,30 @@ func triggerLine(lang string, tr ruleTrigger) string {
 	return "⚡ " + tr.Kind
 }
 
+func extText(lang string, ext bool) string {
+	if ext {
+		return where(lang, "ext")
+	}
+	return ""
+}
+
 func condLine(lang string, c ruleCond) string {
 	switch c.Kind {
 	case "online":
-		return i18n.T(lang, "%s ist erreichbar", c.Name)
+		return i18n.T(lang, "%s ist erreichbar", c.Name+extText(lang, c.Ext))
 	case "offline":
-		return i18n.T(lang, "%s ist nicht erreichbar", c.Name)
+		return i18n.T(lang, "%s ist nicht erreichbar", c.Name+extText(lang, c.Ext))
+	case "time":
+		return i18n.T(lang, "Es ist zwischen %s und %s", c.From, c.To)
+	case "sun":
+		if c.Event == "night" {
+			return i18n.T(lang, "Es ist dunkel")
+		}
+		return i18n.T(lang, "Es ist hell")
+	case "failed":
+		return i18n.T(lang, "Der letzte Schritt ist fehlgeschlagen")
+	case "result":
+		return i18n.T(lang, "Ergebnis") + " " + opText(c.Op) + " " + c.Value
 	}
 	return c.Name + " · " + c.Stat + " " + opText(c.Op) + " " + c.Value
 }
@@ -334,9 +379,22 @@ func stepLines(lang string, steps []ruleAction, indent string, out *[]string) {
 			*out = append(*out, indent+"⏳ "+i18n.T(lang, "%d Min. warten", a.Minutes))
 		case "http":
 			*out = append(*out, indent+"🌐 "+a.Method+" "+a.URL)
+			if a.Headers != "" {
+				*out = append(*out, indent+"    "+i18n.T(lang, "mit eigenen Kopfzeilen"))
+			}
 			if a.Text != "" { // what would be sent, before it is saved
 				*out = append(*out, indent+"    "+clip(a.Text, 300))
 			}
+		case "until":
+			if a.If != nil {
+				*out = append(*out, indent+"⏳ "+i18n.T(lang, "Warten, bis %s (höchstens %d Min.)", condLine(lang, *a.If), a.Minutes))
+			}
+		case "ask":
+			*out = append(*out, indent+"💬 "+clip(a.Text, 200)+" ["+strings.Join(a.Options, " / ")+"]")
+		case "ai":
+			*out = append(*out, indent+"✎ "+i18n.T(lang, "KI-Text")+": "+clip(a.Text, 200))
+		case "flag":
+			*out = append(*out, indent+"⚑ "+a.Flag+" "+firstNonEmptyStr(a.Op, "=")+" "+a.Value)
 		case "if":
 			if a.If == nil {
 				continue

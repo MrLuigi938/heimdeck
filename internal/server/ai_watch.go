@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -132,7 +133,9 @@ func (r rule) watches() bool {
 // onlyReports says whether all steps only send messages (or wait, or ask a condition).
 func onlyReports(steps []ruleAction) bool {
 	ok := true
-	walkSteps(steps, func(a ruleAction) { ok = ok && (a.Kind == "notify" || a.Kind == "wait" || a.Kind == "if") })
+	walkSteps(steps, func(a ruleAction) {
+		ok = ok && slices.Contains([]string{"notify", "wait", "if", "until", "ask", "ai"}, a.Kind)
+	})
 	return ok
 }
 

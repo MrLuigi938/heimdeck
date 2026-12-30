@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"net/url"
 	"slices"
 	"sort"
@@ -13,8 +11,6 @@ import (
 	"time"
 
 	"github.com/heimdeck/heimdeck/internal/i18n"
-	"github.com/heimdeck/heimdeck/internal/integrations"
-	"github.com/heimdeck/heimdeck/internal/logging"
 )
 
 // More for workflows: a trigger on the entries of a tile's list (a new
@@ -106,46 +102,6 @@ func hostOf(raw string) string {
 		return "?"
 	}
 	return u.Host
-}
-
-// callURL calls an address as a workflow step – with the person's reach: an
-// external account only reaches the public internet.
-func (s *Server) callURL(ctx context.Context, user int64, method, address, body string) (int, error) {
-	u, err := s.store.User(user)
-	if err != nil {
-		return 0, err
-	}
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	var rd io.Reader
-	if body != "" && method != http.MethodGet {
-		rd = strings.NewReader(body)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, address, rd)
-	if err != nil {
-		return 0, errors.New(i18n.T(s.userLang(user), "ungültige Adresse"))
-	}
-	if rd != nil {
-		ct := "text/plain; charset=utf-8"
-		if b := strings.TrimSpace(body); strings.HasPrefix(b, "{") || strings.HasPrefix(b, "[") {
-			ct = "application/json"
-		}
-		req.Header.Set("Content-Type", ct)
-	}
-	req.Header.Set("User-Agent", "Heimdeck")
-	resp, err := integrations.NewClientFor(false, u.External).Do(req)
-	if err != nil {
-		if integrations.HomeNetworkBlocked(err) {
-			return 0, errors.New(i18n.T(s.userLang(user), "Dieses Konto darf nur Adressen im Internet aufrufen"))
-		}
-		return 0, errors.New(logging.Redact(logging.Public(err.Error())))
-	}
-	io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
-	resp.Body.Close()
-	if resp.StatusCode >= 400 {
-		return resp.StatusCode, fmt.Errorf("Status %d", resp.StatusCode)
-	}
-	return resp.StatusCode, nil
 }
 
 // weekReview asks the AI to look back on the week: how the services did and

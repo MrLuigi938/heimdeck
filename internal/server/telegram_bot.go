@@ -1020,6 +1020,23 @@ func (b *tgBot) onButton(ctx context.Context, q tgCallback) {
 		answer("🎬")
 		b.runScene(ctx, q.Message.Chat.ID, owner, lang, r)
 		return
+	case "q":
+		// The answer to a workflow's question.
+		if !known || q.Message == nil {
+			answer("")
+			return
+		}
+		if q.Message.Chat.Type != "private" && !b.groupAdmin(ctx, q.Message.Chat.ID, q.From.ID) {
+			answer(i18n.T(lang, "Das dürfen in dieser Gruppe nur Admins."))
+			return
+		}
+		if !b.s.answerChoice(owner, id) {
+			answer(i18n.T(lang, "Diese Frage ist abgelaufen."))
+		} else {
+			answer("✓")
+		}
+		tgCall(ctx, b.token, "editMessageReplyMarkup", map[string]any{"chat_id": q.Message.Chat.ID, "message_id": q.Message.MessageID, "reply_markup": map[string]any{"inline_keyboard": []any{}}}, nil)
+		return
 	case "r", "x":
 		// An automation asks whether to run its buttons.
 		if !known || q.Message == nil {

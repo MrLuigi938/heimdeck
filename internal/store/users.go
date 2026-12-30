@@ -97,6 +97,7 @@ func (s *Store) DeleteUser(id int64) error {
 		`DELETE FROM group_shares WHERE user_id = ?`,
 		`DELETE FROM uploads WHERE owner_id = ?`,
 		`DELETE FROM sessions WHERE user_id = ?`,
+		`DELETE FROM api_keys WHERE user_id = ?`,
 		`DELETE FROM user_settings WHERE user_id = ?`,
 		`DELETE FROM users WHERE id = ?`,
 	} {
