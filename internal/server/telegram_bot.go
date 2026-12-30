@@ -1313,6 +1313,8 @@ func (s *Server) botTools(ctx context.Context, r *http.Request, c aiConfig, mess
 				reply.Notes = append(reply.Notes, i18n.T(lang, "Kacheln angesehen"))
 			case ev["tool"] == "read":
 				reply.Notes = append(reply.Notes, i18n.T(lang, "%s gelesen", ev["arg"]))
+			case ev["tool"] == "history":
+				reply.Notes = append(reply.Notes, i18n.T(lang, "Verlauf von %s gelesen", ev["arg"]))
 			case ev["tool"] == "search":
 				reply.Notes = append(reply.Notes, i18n.T(lang, "gesucht: %s", ev["arg"]))
 			case ev["tool"] == "remember":

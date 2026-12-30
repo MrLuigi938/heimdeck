@@ -1320,6 +1320,7 @@ type searchGroup struct {
 	Icon   string              `json:"icon"`
 	Items  []integrations.Item `json:"items"`
 	Error  string              `json:"error,omitempty"`
+	Board  string              `json:"board,omitempty"` // the dashboard, when it is not the open one
 }
 
 func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
@@ -1328,11 +1329,8 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, []searchGroup{})
 		return
 	}
-	tiles, err := s.accessibleTiles(r)
-	if err != nil {
-		writeErr(w, 500, err)
-		return
-	}
+	// Every dashboard, without the groups that are hidden – as the AI sees them.
+	tiles, names := s.aiTiles(r)
 	groups, err := s.groupsFor(uid(r))
 	if err != nil {
 		writeErr(w, 500, err)
@@ -1343,24 +1341,25 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err)
 		return
 	}
-	// Only search the dashboard that is currently open (a negative ID is the
-	// groups one owner shared with the user).
+	// Hits of another dashboard than the open one say which (a negative ID is
+	// the groups one owner shared with the user).
+	elsewhere := map[int64]string{}
 	if board, _ := strconv.ParseInt(r.URL.Query().Get("board"), 10, 64); board != 0 {
 		owners, _ := s.store.TileOwners()
-		filtered := tiles[:0]
 		for _, t := range tiles {
-			if gb[t.GroupID] == board || board < 0 && sharedGroupsBoard(owners[t.ID]) == board {
-				filtered = append(filtered, t)
+			if gb[t.GroupID] != board && !(board < 0 && sharedGroupsBoard(owners[t.ID]) == board) {
+				elsewhere[t.ID] = names[t.GroupID].board
 			}
 		}
-		tiles = filtered
 	}
 	ctx, cancel := timeout(r, 8*time.Second)
 	defer cancel()
 	found := s.searchTiles(ctx, langOf(r), tiles, groups, q)
-	for _, g := range found {
+	for i, g := range found {
+		found[i].Board = elsewhere[g.TileID]
 		noteItems(uid(r), g.TileID, g.Items)
 	}
+	sort.SliceStable(found, func(i, j int) bool { return found[i].Board == "" && found[j].Board != "" })
 	writeJSON(w, found)
 }
 

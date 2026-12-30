@@ -48,6 +48,7 @@ type Server struct {
 	started       time.Time
 	tg            tgBots     // the AI answering in Telegram
 	rules         ruleEngine // automations
+	notices       noticeBox  // messages for open pages
 }
 
 type cached[T any] struct {
@@ -153,6 +154,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/tiles/{id}/camera/events/{event}", s.handleCameraEvent)
 	api.HandleFunc("PUT /api/layout", s.handleLayout)
 	api.HandleFunc("GET /api/status", s.handleStatus)
+	api.HandleFunc("GET /api/notices", s.handleNotices)
 	api.HandleFunc("GET /api/uptime", s.handleUptime)
 	api.HandleFunc("GET /api/search", s.handleSearch)
 	api.HandleFunc("GET /api/discover", s.adminOnly(s.handleDiscover))

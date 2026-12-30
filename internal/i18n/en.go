@@ -1153,8 +1153,9 @@ var en = map[string]string{
 	// Workflows in Telegram, AI watcher
 	"Für den KI-Wächter muss ein Admin der KI die Daten des Dashboards erlauben (Einstellungen → KI).": "For the AI watcher an admin has to allow the AI the dashboard's data (Settings → AI).",
 	"Die KI hat keine lesbare Antwort geliefert – ein größeres Modell hilft meist":                     "The AI did not give a readable answer – a larger model usually helps",
-	"Der KI-Wächter meldet sich":                                                          "The AI watcher reports",
-	"Ein Workflow mit KI-Wächter darf nur Nachrichten schicken":                           "A workflow with the AI watcher may only send messages",
+	"Verlauf von %s gelesen":                                    "read the history of %s",
+	"Der KI-Wächter meldet sich":                                "The AI watcher reports",
+	"Ein Workflow mit KI-Wächter darf nur Nachrichten schicken": "A workflow with the AI watcher may only send messages",
 	"Ein Workflow mit KI-Wächter darf nur Nachrichten schicken – keine Knöpfe und Szenen": "A workflow with the AI watcher may only send messages – no buttons or scenes",
 	"Bitte dem KI-Wächter sagen, wann er sich melden soll (bis 500 Zeichen)":              "Please tell the AI watcher when to report (up to 500 characters)",
 	"KI-Wächter: %s":                           "AI watcher: %s",

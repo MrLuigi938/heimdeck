@@ -320,7 +320,7 @@
     }
   }
   const toolText = (x) =>
-    x.tool === 'list' ? t('Kacheln angesehen') : x.tool === 'read' ? t('{name} gelesen', { name: x.arg }) : x.tool === 'remember' ? t('gemerkt: {text}', { text: x.arg }) : t('gesucht: „{q}“', { q: x.arg });
+    x.tool === 'list' ? t('Kacheln angesehen') : x.tool === 'read' ? t('{name} gelesen', { name: x.arg }) : x.tool === 'history' ? t('Verlauf von {name} gelesen', { name: x.arg }) : x.tool === 'remember' ? t('gemerkt: {text}', { text: x.arg }) : t('gesucht: „{q}“', { q: x.arg });
 
   // A proposed action runs only when clicked – through the tile's normal
   // action, with the same rights as its buttons on the dashboard.

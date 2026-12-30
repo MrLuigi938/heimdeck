@@ -114,7 +114,7 @@
 </SetGroup>
 
 <SetGroup title={t('Dieser Browser')}>
-  <SetSwitch label={t('Browser-Benachrichtigungen')} help={notifySupported() ? t('Funktioniert, solange ein Heimdeck-Tab offen ist – auch im Hintergrund.') : t('Nur über HTTPS (z. B. hinter deinem Reverse Proxy) oder localhost möglich – Browser erlauben Benachrichtigungen sonst nicht.')}
+  <SetSwitch label={t('Browser-Benachrichtigungen')} help={notifySupported() ? t('Meldet Ausfälle, Kameras und Workflows, solange ein Heimdeck-Tab offen ist – auch im Hintergrund.') : t('Nur über HTTPS (z. B. hinter deinem Reverse Proxy) oder localhost möglich – Browser erlauben Benachrichtigungen sonst nicht.')}
     checked={browserNotify.on} onChange={toggleBrowser} disabled={!notifySupported()} />
 </SetGroup>
 

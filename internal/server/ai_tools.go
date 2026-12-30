@@ -56,6 +56,8 @@ func toolDefs(memory bool) []any {
 		fn("list_tiles", "List the tiles on the user's Heimdeck dashboard: name, service, group and whether it is reachable. Use it to find out which services the user has.", map[string]any{}),
 		fn("read_tile", "Read what one tile shows right now: its live values, lists and warnings, and the actions the user could run on it (each with a key like a1).",
 			map[string]any{"name": str("The tile's name as listed, or the service, e.g. \"Sonarr\"")}, "name"),
+		fn("read_history", "Read what Heimdeck recorded about one tile over the last days: its recorded values day by day and when its service was not reachable. Use it for questions like \"was it like this before\", \"since when\", \"is it getting more\".",
+			map[string]any{"name": str("The tile's name as listed"), "days": str("How many days to look back, 1 to 90 (default 7)")}, "name"),
 		fn("search_services", "Search all of the user's services that support search at once (media libraries, requests, documents, photos, smart home …). Results may carry action keys.",
 			map[string]any{"query": str("What to search for")}, "query"),
 		fn("propose_action", "Propose an action to the user as a button in the chat (e.g. pause downloads, switch a light). You cannot run actions yourself – the user decides by clicking. Only use keys you got from read_tile or search_services in this conversation turn.",
@@ -129,6 +131,7 @@ func (tr *toolRun) call(name, args string) (string, map[string]any) {
 		Action string `json:"action"`
 		Reason string `json:"reason"`
 		Text   string `json:"text"`
+		Days   any    `json:"days"` // some models send a number
 	}
 	if args != "" && json.Unmarshal([]byte(args), &in) != nil {
 		return "error: the arguments are not valid JSON", nil
@@ -138,6 +141,8 @@ func (tr *toolRun) call(name, args string) (string, map[string]any) {
 		return tr.listTiles(), map[string]any{"tool": "list"}
 	case "read_tile":
 		return tr.readTile(in.Name), map[string]any{"tool": "read", "arg": clip(in.Name, 60)}
+	case "read_history":
+		return tr.history(in.Name, fmt.Sprint(in.Days)), map[string]any{"tool": "history", "arg": clip(in.Name, 60)}
 	case "search_services":
 		return tr.search(in.Query), map[string]any{"tool": "search", "arg": clip(in.Query, 80)}
 	case "remember":

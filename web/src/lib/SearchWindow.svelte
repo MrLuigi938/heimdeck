@@ -102,7 +102,7 @@
     onAskAI(question, hits);
   }
 
-  const sectionName = (e) => (e.kind === 'tile' ? t('Kacheln') : e.kind === 'group' ? t('Gruppen') : e.group.name);
+  const sectionName = (e) => (e.kind === 'tile' ? t('Kacheln') : e.kind === 'group' ? t('Gruppen') : e.group.name + (e.group.board ? ' · ' + e.group.board : ''));
   const link = (e, u) => rewrite(u, e.tile, local);
 
   function activate(e) {
@@ -229,7 +229,7 @@
             <button class="entry" class:sel={current === e} onmousemove={() => (sel = i)} onclick={() => pick(e, i)}>
               {#if e.kind === 'tile'}
                 <Icon icon={e.tile.icon} name={e.tile.name} favicon={faviconUrl(e.tile)} size={26} />
-                <span class="txt"><b>{e.tile.name}</b>{#if e.tile.description}<small>{e.tile.description}</small>{/if}</span>
+                <span class="txt"><b>{e.tile.name}</b>{#if e.tile.description || e.tile.boardName}<small>{[e.tile.boardName, e.tile.description].filter(Boolean).join(' · ')}</small>{/if}</span>
               {:else if e.kind === 'group'}
                 <span class="jump" aria-hidden="true">↓</span>
                 <span class="txt"><b>{e.grp.name}</b><small>{t('Zur Gruppe springen')} · {t('{n} Kacheln', { n: e.grp.count })}</small></span>

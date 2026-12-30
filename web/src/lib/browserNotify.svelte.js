@@ -1,4 +1,5 @@
 import { t } from './i18n.svelte.js';
+import { get } from './api.js';
 
 // Browser notifications for outages. They work while a Heimdeck tab is open
 // (also in the background) and need HTTPS or localhost. Whether they are on is
@@ -49,6 +50,23 @@ function show(title, body, tag) {
 // Alerts known from the previous status poll; null until the first poll so
 // outages that already exist when the page opens are not announced again.
 let known = null;
+
+// What workflows and cameras reported since the last look. The first look only
+// finds out where the list stands: old messages are not shown again.
+let after = 0;
+export async function checkNotices() {
+  if (!browserNotify.on) {
+    after = 0;
+    return;
+  }
+  try {
+    const r = await get('/notices' + (after ? '?after=' + after : ''));
+    for (const n of r.items) show(n.title, n.body, 'n' + n.id);
+    after = r.last;
+  } catch {
+    /* with the next status */
+  }
+}
 
 export function checkAlerts(status, tiles) {
   const now = new Map();

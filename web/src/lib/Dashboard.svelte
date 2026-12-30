@@ -9,7 +9,7 @@
   import FreeGrid, { byPosition } from './FreeGrid.svelte';
   import Search from './Search.svelte';
   import { importFile } from './importFile.js';
-  import { browserNotify, checkAlerts } from './browserNotify.svelte.js';
+  import { browserNotify, checkAlerts, checkNotices } from './browserNotify.svelte.js';
   import Uptime from './Uptime.svelte';
   import Credit from './Credit.svelte';
   import { network, isLocal, setOverride, detectLocal } from './network.svelte.js';
@@ -55,22 +55,7 @@
   let showHidden = $state(readHidden());
   let boardMenu = $state(false);
 
-  // The display view for a wall tablet: only with ?display in the address.
-  let display = $state(new URLSearchParams(location.search).has('display'));
   let pageEl = $state();
-  function leaveDisplay() {
-    display = false;
-    const url = new URL(location.href);
-    url.searchParams.delete('display');
-    history.replaceState(null, '', url);
-  }
-  // In the display view a tap stays here: links would leave the screen for good.
-  function keepOnDisplay(e) {
-    if (display && e.target.closest?.('a')) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  }
 
   // The open dashboard: ?board=<id> in the address wins (for bookmarks),
   // otherwise the one last used in this browser.
@@ -133,11 +118,16 @@
   let sharedBoards = $derived(boards.filter((b) => b.shared));
   let boardGroups = $derived((data?.groups || []).filter((g) => g.boardId === board?.id));
   let allTiles = $derived(boardGroups.flatMap((g) => g.tiles));
-  // Dashboards to take turns on the display, and the first weather tile for its clock.
-  let displayBoards = $derived(ownBoards.filter((b) => (data?.groups || []).some((g) => g.boardId === b.id && g.tiles.length)));
-  let displayWeather = $derived((data?.groups || []).flatMap((g) => g.tiles).find((x) => x.integration === 'weather') || null);
+  // The first weather tile, for the clock of the screen on the wall.
+  let firstWeather = $derived((data?.groups || []).flatMap((g) => g.tiles).find((x) => x.integration === 'weather') || null);
   let newTab = $derived(settings.openInNewTab !== 'false');
-  let hasSearchServices = $derived(allTiles.some((t) => defs[t.integration]?.hasSearch));
+  // The search covers all dashboards; hidden groups stay out, as for the AI.
+  let elsewhere = $derived(
+    (data?.groups || [])
+      .filter((g) => g.boardId !== board?.id && g.visibility !== 'hidden' && !g.locked)
+      .flatMap((g) => (g.tiles || []).map((x) => ({ ...x, boardName: boards.find((b) => b.id === g.boardId)?.name || '' }))),
+  );
+  let hasSearchServices = $derived([...allTiles, ...elsewhere].some((t) => defs[t.integration]?.hasSearch));
   // Groups a tile can be moved to; with several dashboards labelled "Dashboard › Group", current one first.
   // Only groups on the user's own dashboards.
   let groupOptions = $derived.by(() => {
@@ -331,6 +321,7 @@
       await firstLoad; // the alerts name the tiles
       status = next;
       checkAlerts(status, (data?.groups || []).flatMap((g) => g.tiles || []));
+      checkNotices();
     } catch {
       /* ignore, retried */
     }
@@ -540,7 +531,6 @@
   let shortcutsOn = $derived(settings.shortcutsOff !== 'true');
   function onShortcut(e) {
     if (!data || !shortcutsOn || blocked(e)) return;
-    if (display) return;
     if (arranging) {
       if (e.key === 'Escape') cancelArrange();
       return;
@@ -783,7 +773,7 @@
   // A shared dashboard comes with its owner's arrangement (without what they keep to themselves).
   let activeLayout = $derived(draft ? draft.layout : (board?.shared && board.layout) || ownLayout || layouts.all || null);
   let freeOn = $derived(activeLayout?.mode === 'free');
-  let freePage = $derived(freeOn && device !== 'phone' && !display && (allTiles.length > 0 || Object.keys(activeLayout?.blocks || {}).length > 0));
+  let freePage = $derived(freeOn && device !== 'phone' && (allTiles.length > 0 || Object.keys(activeLayout?.blocks || {}).length > 0));
   let pagePositions = $derived(activeLayout ? (device === 'tablet' && activeLayout.tablet) || activeLayout.desktop || {} : {});
   // Groups in the order of the free layout (phones and the jump list follow it).
   let orderedGroups = $derived(freeOn ? [...boardGroups].sort((a, b) => readingOrder(pagePositions)('g' + a.id, 'g' + b.id)) : boardGroups);
@@ -1043,7 +1033,7 @@
   // ---- this device as a screen on the wall ----
   // Its weather: the block on the page, otherwise the first weather tile. Its
   // pictures: the photo frame's, otherwise the background's (a light has none).
-  let wallWeather = $derived(infoBlocks.find((x) => x.block.type === 'weather')?.block || (displayWeather ? { type: 'weather', tile: displayWeather.id } : null));
+  let wallWeather = $derived(infoBlocks.find((x) => x.block.type === 'weather')?.block || (firstWeather ? { type: 'weather', tile: firstWeather.id } : null));
   let wallPictures = $derived(infoBlocks.find((x) => x.block.type === 'photo' && x.block.opt.pictures)?.block.opt.pictures || board?.background || settings.background || '');
 
   // ---- templates and shared layouts ----
@@ -1119,7 +1109,7 @@
 <svelte:window onclick={(e) => boardMenu && !e.target.closest('.boards') && (boardMenu = false)} onkeydown={(e) => { arrangeKeys(e); onShortcut(e); }} onscroll={onPageScroll} onresize={onPageScroll} />
 
 {#if data}
-  <div class="page width-{pageWidth}" class:display bind:this={pageEl} onclickcapture={keepOnDisplay} class:jb-sticky={hasJumpBlock && jumpSticky} style:--jump-h={showJumpBar ? `${jumpBarHeight}px` : hasJumpBlock && jumpSticky ? `${blockBarHeight}px` : null}>
+  <div class="page width-{pageWidth}" bind:this={pageEl} class:jb-sticky={hasJumpBlock && jumpSticky} style:--jump-h={showJumpBar ? `${jumpBarHeight}px` : hasJumpBlock && jumpSticky ? `${blockBarHeight}px` : null}>
     {#snippet boardSwitch()}
             <div class="boards">
               <button class="board-btn" onclick={() => (boardMenu = !boardMenu)} aria-expanded={boardMenu} title={t('Dashboard wechseln')}>
@@ -1147,7 +1137,7 @@
           </div>
     {/snippet}
     {#snippet searchBlock(shape)}
-      <Search bind:this={searchBox} ai={data.ai} onAskAI={openChat} tiles={allTiles} sections={jumpTargets} onJump={jumpToGroup} {defs} view={settings.searchView || 'window'} jumpTop={settings.searchJump === 'true'} history={settings.searchHistory !== 'false'} {newTab} searchEngine={settings.searchEngine} searchUrl={settings.searchUrl} {hasSearchServices} {local} boardId={board?.id}
+      <Search bind:this={searchBox} ai={data.ai} onAskAI={openChat} tiles={allTiles} {elsewhere} sections={jumpTargets} onJump={jumpToGroup} {defs} view={settings.searchView || 'window'} jumpTop={settings.searchJump === 'true'} history={settings.searchHistory !== 'false'} {newTab} searchEngine={settings.searchEngine} searchUrl={settings.searchUrl} {hasSearchServices} {local} boardId={board?.id}
         shortcut={shortcutsOn ? keys.search : ''} {shape} />
     {/snippet}
     {#snippet toolButtons()}
@@ -1437,7 +1427,7 @@
     {#if freePage}
       <PageGrid bind:this={pageGrid} blocks={pageBlocks} positions={pagePositions} {arranging} onChange={changePositions} block={pageBlock} tools={blockTools} />
     {:else}
-      {#if freeOn && device === 'phone' && !display && infoBlocks.some((x) => x.block.style.phone !== false && x.block.type !== 'jumpbar') && allTiles.length}
+      {#if freeOn && device === 'phone' && infoBlocks.some((x) => x.block.style.phone !== false && x.block.type !== 'jumpbar') && allTiles.length}
         <div class="phone-blocks">
           {#each infoBlocks.filter((x) => x.block.style.phone !== false && x.block.type !== 'jumpbar').sort((a, b) => readingOrder(activeLayout?.desktop)(a.id, b.id)) as x (x.id)}
             {@const cell = phoneCell(x.id)}
@@ -1464,11 +1454,7 @@
     <Credit app version={data.version} update={data.update} />
   </div>
 
-  {#if display && pageEl}
-    <Lazy part="DisplayMode" page={pageEl} boards={displayBoards} {board} tiles={allTiles} weatherTile={displayWeather} {status}
-      onSwitch={switchBoard} onExit={leaveDisplay} onReconnect={() => { load(); loadStatus(); }} />
-  {/if}
-  {#if showJumpButton && !display}
+  {#if showJumpButton}
     <!-- Phones only (CSS): appears once you scrolled down, opens the groups from below. -->
     <button class="jump-fab" class:show={scrolledDown && !jumpSheet} onclick={() => (jumpSheet = true)} aria-label={t('Zu einer Gruppe springen')} title={t('Zu einer Gruppe springen')}>
       <Sym n="liste" size={22} />
@@ -1488,7 +1474,7 @@
       </div>
     {/if}
   {/if}
-  {#if wall.on && !display}
+  {#if wall.on}
     <Lazy part="WallMode" page={pageEl} weather={wallWeather} source={tileById[wallWeather?.tile] || null} pictures={wallPictures} busy={arranging || editMode || !!editing || !!editingGroup} />
   {/if}
   {#if layoutDialog && draft}
@@ -1551,19 +1537,6 @@
   .page { max-width: 1400px; margin: 0 auto; padding: 28px 24px 80px; display: grid; gap: 28px; position: relative; z-index: 1; }
   .page.width-wide { max-width: 1920px; }
   .page.width-full { max-width: none; padding-left: clamp(16px, 2vw, 40px); padding-right: clamp(16px, 2vw, 40px); }
-  /* The display view shows only the tiles; DisplayMode sets the top padding and the zoom. */
-  .page.display { max-width: none; padding: 0 18px 12px; gap: 12px; align-content: start; transition: opacity .35s; }
-  .page.display > :global(:not(.group):not(.empty)), .page.display > :global(.hidden-group), .page.display > :global(.group:not(:has(.tile))) { display: none; }
-  .page.display :global(.empty .row), .page.display :global(.empty .help) { display: none; }
-  .page.display :global(.group) { gap: 6px; }
-  .page.display :global(a) { cursor: default; }
-  :global(.page.fading) { opacity: 0; }
-  /* Little to show: in the middle of the screen. */
-  :global(.page.display.centered) { align-content: center; }
-  :global(.page.display.centered .group-head) { justify-content: center; }
-  :global(.page.display.centered .grid) { justify-content: center; grid-template-columns: repeat(auto-fit, minmax(210px, 320px)); }
-  :global(.page.display.centered .grid.uniform) { grid-template-columns: repeat(auto-fit, minmax(300px, 420px)); }
-  :global(.page.display.centered .grid.compact) { grid-template-columns: repeat(auto-fit, minmax(104px, 160px)); }
   /* z-index lifts the header (and its dropdowns) above the cards below, which form their own layers. */
   /* Title and icons keep their width, the search gives way (also next to the AI sidebar). */
   .top { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(240px, 620px) minmax(max-content, 1fr); gap: 16px; align-items: center; position: relative; z-index: 30; }

@@ -179,7 +179,7 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 
 // aiToolPrompt tells the model about its tools (chat window and Telegram).
 const aiToolPrompt = "\n\nYou can look at the user's Heimdeck dashboard with tools: list_tiles (which services they have), read_tile (what a tile shows now, " +
-	"and its actions), search_services (search their media, documents, smart home …). Use them whenever a question is about their services or home – " +
+	"and its actions), read_history (its recorded values and outages over the last days), search_services (search their media, documents, smart home …). Use them whenever a question is about their services or home – " +
 	"do not guess, and name the tile you take something from. You never run actions yourself: when the user wants something done (pause, switch, request …), " +
 	"read the tile or search to get the action key, call propose_action, and tell them to click the button. " +
 	"When the user asks you to remember something, call remember if you have that tool."

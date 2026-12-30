@@ -17,11 +17,12 @@
   // shortcut is only shown in the placeholder; the dashboard handles the key and calls focus().
   // jumpTop: the shortcut scrolls up to the field instead of showing the window in the middle.
   // history: remember recent searches in this browser (setting "searchHistory").
+  // elsewhere: the tiles of the other dashboards (with boardName); their hits come after those of the open one.
   // sections: the groups of the open dashboard ({id, name, count}); a hit jumps there with onJump.
   // shape (free page layout): 'field' as usual, 'icon' a button that opens the
   // search window, 'panel' a tall panel with the field on top and the hits
   // below it (the groups to jump to while nothing is typed).
-  let { ai = null, onAskAI = null, tiles, sections = [], onJump = null, defs = {}, view: chosenView = 'window', jumpTop = false, history = true, newTab, searchEngine, searchUrl, hasSearchServices, local, boardId, shortcut = '/', shape = 'field' } = $props();
+  let { ai = null, onAskAI = null, tiles, elsewhere = [], sections = [], onJump = null, defs = {}, view: chosenView = 'window', jumpTop = false, history = true, newTab, searchEngine, searchUrl, hasSearchServices, local, boardId, shortcut = '/', shape = 'field' } = $props();
   let view = $derived(shape === 'panel' ? 'list' : shape === 'icon' ? 'window' : chosenView);
 
   // The search window opens right under the field when the field is in view
@@ -89,7 +90,7 @@
   let tileHits = $derived(
     parsed.term.length === 0 || parsed.prefix
       ? []
-      : tiles.filter((tile) => (tile.name + ' ' + (tile.description || '')).toLowerCase().includes(parsed.term.toLowerCase())).slice(0, 6),
+      : [...tiles, ...elsewhere].filter((tile) => (tile.name + ' ' + (tile.description || '')).toLowerCase().includes(parsed.term.toLowerCase())).slice(0, 6),
   );
 
   // Groups by name: "media" finds the group Media, Enter or a click scrolls to it.
@@ -124,7 +125,7 @@
     shortUrl = u;
   }
 
-  let tileById = $derived(Object.fromEntries(tiles.map((t) => [t.id, t])));
+  let tileById = $derived(Object.fromEntries([...elsewhere, ...tiles].map((t) => [t.id, t])));
   let groups = $derived(results.filter((g) => inPrefix(tileById[g.tileId])));
   let noHits = $derived(groups.filter((g) => !g.error && !g.items?.length).map((g) => g.name));
 
@@ -336,7 +337,7 @@
         <div class="section">{t('Kacheln')}</div>
         {#each tileHits as hit}
           <a class="hit" href={tileHref(hit, local)} target={newTab && !isAppLink(tileHref(hit, local)) ? '_blank' : undefined} rel="noopener noreferrer" onclick={() => { remember(); setTimeout(reset); }}>
-            <Icon icon={hit.icon} name={hit.name} favicon={faviconUrl(hit)} size={24} /> <span>{hit.name}</span>
+            <Icon icon={hit.icon} name={hit.name} favicon={faviconUrl(hit)} size={24} /> <span class="grow">{hit.name}{#if hit.boardName}<small>{hit.boardName}</small>{/if}</span>
           </a>
         {/each}
       {/if}
@@ -350,7 +351,7 @@
       {#each groups as g}
         {@const tile = tileById[g.tileId]}
         {#if g.items?.length || g.error}
-          <div class="section"><Icon icon={g.icon} name={g.name} favicon={faviconUrl(tile)} size={16} /> {g.name}</div>
+          <div class="section"><Icon icon={g.icon} name={g.name} favicon={faviconUrl(tile)} size={16} /> {g.name}{#if g.board}<span class="count">{g.board}</span>{/if}</div>
           {#if g.error}
             <div class="err">{g.error}</div>
           {:else}
@@ -390,7 +391,7 @@
             <div class="col-head">{t('Kacheln')} <span class="count">{tileHits.length}</span></div>
             {#each tileHits as hit}
               <a class="hit" href={tileHref(hit, local)} target={newTab && !isAppLink(tileHref(hit, local)) ? '_blank' : undefined} rel="noopener noreferrer" onclick={() => { remember(); setTimeout(reset); }}>
-                <Icon icon={hit.icon} name={hit.name} favicon={faviconUrl(hit)} size={24} /> <span>{hit.name}</span>
+                <Icon icon={hit.icon} name={hit.name} favicon={faviconUrl(hit)} size={24} /> <span class="grow">{hit.name}{#if hit.boardName}<small>{hit.boardName}</small>{/if}</span>
               </a>
             {/each}
           </div>
@@ -406,7 +407,7 @@
         {#each groups.filter((g) => g.items?.length || g.error) as g (g.tileId)}
           {@const tile = tileById[g.tileId]}
           <div class="col">
-            <div class="col-head"><Icon icon={g.icon} name={g.name} favicon={faviconUrl(tile)} size={18} /> {g.name} <span class="count">{g.items?.length || 0}</span></div>
+            <div class="col-head"><Icon icon={g.icon} name={g.name} favicon={faviconUrl(tile)} size={18} /> {g.name}{#if g.board} · {g.board}{/if} <span class="count">{g.items?.length || 0}</span></div>
             {#if g.error}
               <div class="err">{g.error}</div>
             {:else}

@@ -163,8 +163,15 @@ func (s *Server) weekReview(ctx context.Context, user int64, lang string) (strin
 	tiles, _ := s.aiTiles(s.botRequest(ctx, user, lang))
 	buckets, _ := s.store.CheckBuckets(since, 24*time.Hour)
 	type day struct{ up, total int }
-	byTile := map[int64]map[int64]*day{}
+	byTile, public := map[int64]map[int64]*day{}, map[int64]*day{}
 	for _, b := range buckets {
+		if b.Kind == "ext" {
+			if public[b.TileID] == nil {
+				public[b.TileID] = &day{}
+			}
+			public[b.TileID].up += b.Up
+			public[b.TileID].total += b.Total
+		}
 		if b.Kind != "int" {
 			continue
 		}
@@ -197,6 +204,9 @@ func (s *Server) weekReview(ctx context.Context, user int64, lang string) (strin
 		if len(bad) > 0 {
 			avail.WriteString("; not always: " + strings.Join(bad, ", "))
 		}
+		if p := public[t.ID]; p != nil && p.up < p.total {
+			fmt.Fprintf(&avail, "; its public address %.2f %%", 100*float64(p.up)/float64(p.total))
+		}
 		avail.WriteString("\n")
 	}
 	var runs strings.Builder
@@ -216,8 +226,9 @@ func (s *Server) weekReview(ctx context.Context, user int64, lang string) (strin
 	system := "You are the assistant inside Heimdeck, a self-hosted home dashboard. Answer in " + aiLanguage(lang) + ". " +
 		"Today is " + time.Now().Format("Monday, 2 January 2006") + "." + memoryPrompt(s.memoryOf(user)) +
 		"\n\nAvailability of the services over the last 7 days (checked every minute):\n" + avail.String() +
+		"\nRecorded values of the week (sizes in bytes, power in W):\n" + firstNonEmptyStr(s.weekValues(tiles, lang, time.Now()), "none\n") +
 		"\nWorkflow runs in that time:\n" + firstNonEmptyStr(runs.String(), "none\n")
-	prompt := "Write a short review of the week from the data above: first anything that needs attention (outages, repeated failures, workflows with errors), then one or two lines on what went well. " +
+	prompt := "Write a short review of the week from the data above: first anything that needs attention (outages, repeated failures, workflows with errors, values that changed a lot against the week before), then one or two lines on what went well. " +
 		"At most about 10 short lines, an emoji at the start of each part, no tables, nothing that is not in the data."
 	text, _, err := aiComplete(ctx, c, []any{map[string]string{"role": "system", "content": system}, map[string]string{"role": "user", "content": prompt}}, false, false, nil, lang, false)
 	if err != nil {

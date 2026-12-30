@@ -168,7 +168,7 @@ type notification struct {
 	Down             bool
 	Camera           bool     // an event of a camera tile
 	Rule             bool     // a message of an automation
-	Only             []string // only these channels (telegram, discord, ntfy); none = all
+	Only             []string // only these channels (telegram, discord, ntfy, browser); none = all
 }
 
 func (m notification) to(channel string) bool {
@@ -243,6 +243,11 @@ func (s *Server) send(user int64, settings map[string]string, msgs []notificatio
 		}
 		if chat := strings.TrimSpace(settings["telegramChat"]); sec.TelegramToken != "" && chat != "" && m.to("telegram") {
 			deliver("Telegram", sendTelegram(ctx, sec.TelegramToken, chat, m))
+		}
+		if (m.Rule || m.Camera) && m.to("browser") { // the page reports outages itself
+			if s.noteForBrowser(user, m) {
+				sent = append(sent, "Browser")
+			}
 		}
 		if len(sent) > 0 {
 			slog.Info("Benachrichtigung gesendet", "titel", m.Title, "kanäle", strings.Join(sent, ","))

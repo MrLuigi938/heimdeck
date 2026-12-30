@@ -1731,4 +1731,6 @@ export const en = {
   '{n} ausgeblendet': '{n} hidden',
   'Bereiche …': 'Areas …',
   'Noch keine Kacheln.': 'No tiles yet.',
+  'Verlauf von {name} gelesen': 'read the history of {name}',
+  'Meldet Ausfälle, Kameras und Workflows, solange ein Heimdeck-Tab offen ist – auch im Hintergrund.': 'Reports outages, cameras and workflows while a Heimdeck tab is open – in the background, too.',
 };

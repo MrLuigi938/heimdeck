@@ -11,7 +11,6 @@
     GroupEditor: () => import('./GroupEditor.svelte'),
     AiChat: () => import('./AiChat.svelte'),
     SeasonFx: () => import('./SeasonFx.svelte'),
-    DisplayMode: () => import('./DisplayMode.svelte'),
     BlockEditor: () => import('./BlockEditor.svelte'),
     LayoutDialog: () => import('./LayoutDialog.svelte'),
     WallMode: () => import('./WallMode.svelte'),
