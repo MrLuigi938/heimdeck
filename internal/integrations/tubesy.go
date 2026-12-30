@@ -178,7 +178,7 @@ func (t tubesy) Fetch(ctx context.Context, in *Instance) (*Widget, error) {
 	if t.call(ctx, in, "GET", "/api/downloads", q, nil, &lib) == nil {
 		w.Stats = append(w.Stats, Stat{Label: in.T("In der Bibliothek"), Value: in.Num(lib.Total)})
 		if len(w.Items) == 0 && len(lib.Items) > 0 {
-			w.ItemsTitle = in.T("Zuletzt fertig")
+			w.ItemsTitle, w.Recent = in.T("Zuletzt fertig"), true
 			for _, d := range lib.Items {
 				parts := []string{}
 				if st.Instance != nil && d.Username != "" {

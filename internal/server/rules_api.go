@@ -124,6 +124,42 @@ type ruleCheck struct {
 	steps int
 }
 
+// ruleShape checks what a workflow must be like in any case, whether its tiles
+// are there or not: one from a backup whose service is missing is kept, but
+// never with a time window or steps the engine cannot work with.
+func ruleShape(ru rule) error {
+	bad := errors.New("ungültiger Workflow")
+	if len(ru.Triggers) == 0 || len(ru.Triggers) > maxTriggers || len(ru.Conds) > maxConds || len(ru.Steps) == 0 || !validDays(ru.Only.Days) ||
+		(ru.Only.From != "" || ru.Only.To != "") && (!hhmmRe.MatchString(ru.Only.From) || !hhmmRe.MatchString(ru.Only.To)) {
+		return bad
+	}
+	for _, tr := range ru.Triggers {
+		if !validDays(tr.Days) || tr.Kind == "time" && !hhmmRe.MatchString(tr.Time) {
+			return bad
+		}
+	}
+	n, ok := 0, true
+	var check func(list []ruleAction, depth int)
+	check = func(list []ruleAction, depth int) {
+		for _, a := range list {
+			n++
+			u, err := url.Parse(a.URL)
+			switch {
+			case n > maxSteps, depth > 1, a.Kind == "if" && (a.If == nil || depth > 0), a.Kind == "wait" && (a.Minutes < 1 || a.Minutes > maxWait),
+				a.Kind == "http" && (err != nil || u.Scheme != "http" && u.Scheme != "https"):
+				ok = false
+				return
+			}
+			check(a.Then, depth+1)
+			check(a.Else, depth+1)
+		}
+	}
+	if check(ru.Steps, 0); !ok {
+		return bad
+	}
+	return nil
+}
+
 func validDays(days []int) bool {
 	for _, d := range days {
 		if d < 0 || d > 6 {
@@ -274,7 +310,7 @@ func (c *ruleCheck) trigger(tr *ruleTrigger) error {
 
 // value checks a comparison with one of the tile's values.
 func (c *ruleCheck) value(t ruleTile, stat string, op *string, limit string) error {
-	if !slices.ContainsFunc(t.Stats, func(st integrations.Stat) bool { return st.Label == stat }) {
+	if !slices.ContainsFunc(t.Stats, func(st integrations.Stat) bool { return sameLabel(st.Label, stat) }) {
 		return errors.New("Bitte einen Wert der Kachel wählen")
 	}
 	if *op != "<" && *op != "=" {

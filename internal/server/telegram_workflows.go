@@ -86,8 +86,7 @@ func (b *tgBot) draftWorkflow(ctx context.Context, m tgMessage, user int64, lang
 		out.WriteString("\n\n" + i18n.T(lang, "Der KI-Wächter fragt die KI regelmäßig – bei Cloud-Modellen kostet das jedes Mal."))
 	}
 	b.mu.Lock()
-	b.seq++
-	id := fmt.Sprintf("d%d", b.seq)
+	id := askID()
 	for k, d := range b.drafts {
 		if time.Since(d.at) > tgDraftTTL {
 			delete(b.drafts, k)
@@ -334,7 +333,10 @@ func stepLines(lang string, steps []ruleAction, indent string, out *[]string) {
 		case "wait":
 			*out = append(*out, indent+"⏳ "+i18n.T(lang, "%d Min. warten", a.Minutes))
 		case "http":
-			*out = append(*out, indent+"🌐 "+a.Method+" "+hostOf(a.URL))
+			*out = append(*out, indent+"🌐 "+a.Method+" "+a.URL)
+			if a.Text != "" { // what would be sent, before it is saved
+				*out = append(*out, indent+"    "+clip(a.Text, 300))
+			}
 		case "if":
 			if a.If == nil {
 				continue

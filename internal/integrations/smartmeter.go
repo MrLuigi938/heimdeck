@@ -73,6 +73,7 @@ type meterReading struct {
 	Import, Export *float64 // Wh, counters
 	T1, T2         *float64 // Wh, energy drawn per tariff
 	Power          *float64 // W, drawn (+) or fed in (−)
+	total          bool     // Power is the meter's own total (16.7.0)
 	Time           time.Time
 	Alerts         []string
 	PinMissing     bool
@@ -143,14 +144,20 @@ func (r *meterReading) set(obis string, v float64, unit string) {
 	case "2.8.0":
 		r.Export = p
 	case "16.7.0":
-		r.Power = p
+		r.Power, r.total = p, true
 	case "1.7.0": // drawn now; fed in comes as 2.7.0
+		if r.total { // a meter that sends both: the total counts
+			return
+		}
 		if r.Power == nil {
 			r.Power = p
 		} else {
 			*r.Power += v
 		}
 	case "2.7.0":
+		if r.total {
+			return
+		}
 		n := -v
 		if r.Power == nil {
 			r.Power = &n
@@ -341,22 +348,52 @@ func (smartmeter) save(in *Instance, r *meterReading, now time.Time) {
 	}
 }
 
+// meterMaxGap: how old the value before a point in time may be to stand for it.
+const meterMaxGap = 3 * time.Hour
+
 // meterBase is the counter at a time: the last stored value at or before it
-// (exact) – or, when the records begin later, the first one after it.
+// (exact) – or, when the records begin later or have a gap there, the value
+// closest to it. After a gap of days the use of all those days would otherwise
+// count as today's.
 func meterBase(list []DataPoint, t time.Time) (v float64, exact, ok bool) {
 	ms := t.UnixMilli()
+	after := len(list)
 	for i, p := range list {
 		if p.T > ms {
-			if i == 0 {
-				return p.Value, false, true
-			}
-			return list[i-1].Value, true, true
+			after = i
+			break
 		}
 	}
-	if len(list) > 0 {
-		return list[len(list)-1].Value, true, true
+	switch {
+	case len(list) == 0:
+		return 0, false, false
+	case after == 0:
+		return list[0].Value, false, true
 	}
-	return 0, false, false
+	before := list[after-1]
+	if ms-before.T <= meterMaxGap.Milliseconds() {
+		return before.Value, true, true
+	}
+	if after < len(list) && list[after].T-ms < ms-before.T {
+		return list[after].Value, false, true
+	}
+	return before.Value, false, true
+}
+
+// meterUsed is the use since a time in Wh. A counter below its old value was
+// replaced: then the steps upwards count, before and after the change.
+func meterUsed(list []DataPoint, base, cur float64, since time.Time) float64 {
+	if cur >= base {
+		return cur - base
+	}
+	sum, last := 0.0, base
+	for _, p := range list {
+		if p.T > since.UnixMilli() {
+			sum += max(p.Value-last, 0)
+			last = p.Value
+		}
+	}
+	return sum + max(cur-last, 0)
 }
 
 func midnight(t time.Time) time.Time {
@@ -443,20 +480,22 @@ func (m smartmeter) widget(in *Instance, r *meterReading, now time.Time) *Widget
 	if r.Import != nil {
 		cur := *r.Import
 		if base, _, ok := meterBase(imp, today); ok {
-			w.Stats = append(w.Stats, Stat{Label: in.T("Heute"), Value: kwh(in, cur-base, dec)})
+			used := meterUsed(imp, base, cur, today)
+			w.Stats = append(w.Stats, Stat{Label: in.T("Heute"), Value: kwh(in, used, dec)})
 			if price > 0 {
-				w.Stats = append(w.Stats, Stat{Label: in.T("Kosten heute"), Value: money(in, (cur-base)/1000*price/100)})
+				w.Stats = append(w.Stats, Stat{Label: in.T("Kosten heute"), Value: money(in, used/1000*price/100)})
 			}
 		}
 		if y, exact, ok := meterBase(imp, today.AddDate(0, 0, -1)); ok && exact {
-			if t, _, _ := meterBase(imp, today); t >= y {
+			if t, exact, _ := meterBase(imp, today); exact && t >= y {
 				w.Stats = append(w.Stats, Stat{Label: in.T("Gestern"), Value: kwh(in, t-y, dec)})
 			}
 		}
 		if base, _, ok := meterBase(imp, monthStart); ok {
-			w.Stats = append(w.Stats, Stat{Label: in.T("Diesen Monat"), Value: kwh(in, cur-base, dec)})
+			used := meterUsed(imp, base, cur, monthStart)
+			w.Stats = append(w.Stats, Stat{Label: in.T("Diesen Monat"), Value: kwh(in, used, dec)})
 			if price > 0 {
-				w.Stats = append(w.Stats, Stat{Label: in.T("Kosten im Monat"), Value: money(in, (cur-base)/1000*price/100)})
+				w.Stats = append(w.Stats, Stat{Label: in.T("Kosten im Monat"), Value: money(in, used/1000*price/100)})
 			}
 		}
 		w.Stats = append(w.Stats, Stat{Label: in.T("Zählerstand"), Value: kwh(in, cur, dec)})
@@ -482,7 +521,9 @@ func (m smartmeter) widget(in *Instance, r *meterReading, now time.Time) *Widget
 			}
 			b := *r.Import
 			if i > 0 {
-				b, _, _ = meterBase(imp, today.AddDate(0, 0, -i+1))
+				if b, exact, _ = meterBase(imp, today.AddDate(0, 0, -i+1)); !exact {
+					continue
+				}
 			}
 			ch.Times = append(ch.Times, start.UnixMilli())
 			ch.Series[0].Values = append(ch.Series[0].Values, math.Round(math.Max(b-a, 0))/1000)

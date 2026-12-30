@@ -293,7 +293,6 @@ type tgBot struct {
 	drafts  map[string]*tgDraft // workflows drafted by the AI, until saved
 	edits   map[int64]*tgEdit   // by chat: waits for the change of a workflow
 	seen    []telegramChat
-	seq     int
 	lastErr string
 }
 
@@ -779,8 +778,7 @@ func (b *tgBot) answer(ctx context.Context, m tgMessage, user int64, lang string
 	conv.at = time.Now()
 	var keyboard [][]map[string]string
 	for _, p := range reply.Proposals {
-		b.seq++
-		id := strconv.Itoa(b.seq)
+		id := askID()
 		b.pending[id] = &tgPending{p: p, chat: m.Chat.ID, user: user, at: time.Now()}
 		keyboard = append(keyboard, []map[string]string{{"text": "▶ " + clip(p.Label+" · "+p.Tile, 60), "callback_data": "p:" + id}})
 	}

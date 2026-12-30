@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -177,12 +178,27 @@ func sameParams(a, b map[string]string) bool {
 	return string(x) == string(y) || len(a) == 0 && len(b) == 0
 }
 
+func withoutAddresses(steps []ruleAction) {
+	for i := range steps {
+		if steps[i].Kind == "http" {
+			steps[i].URL, steps[i].Text = "", ""
+		}
+		withoutAddresses(steps[i].Then)
+		withoutAddresses(steps[i].Else)
+	}
+}
+
 // handleExportRule hands out one workflow as a file to share.
 func (s *Server) handleExportRule(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	for _, ru := range s.rulesOf(uid(r)) {
 		if ru.ID == id {
 			p := s.portable(ru)
+			// Webhook addresses and what is sent there are often secrets: they
+			// go along only when asked for (?addresses=1; the backup keeps them).
+			if r.URL.Query().Get("addresses") != "1" {
+				withoutAddresses(p.Steps)
+			}
 			name := strings.Map(func(c rune) rune {
 				if c < 128 && (c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-') {
 					return c
@@ -263,6 +279,9 @@ func (s *Server) importRules(r *http.Request, list []rule) int {
 		if err := s.checkRule(r, &checked); err == nil {
 			ru = checked
 			ru.On = on
+		} else if ruleShape(ru) != nil {
+			slog.Warn("Workflow aus der Sicherung ausgelassen – ungültig", "regel", ru.Name)
+			continue
 		} else {
 			ru.On = false
 		}

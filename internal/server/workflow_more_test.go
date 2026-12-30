@@ -167,7 +167,7 @@ func TestWorkflowsMore(t *testing.T) {
 			hookID = ru.ID
 		}
 	}
-	resp, err := luis.c.Get(srv.URL + "/api/rules/" + hookID + "/export")
+	resp, err := luis.c.Get(srv.URL + "/api/rules/" + hookID + "/export?addresses=1")
 	if err != nil {
 		t.Fatal(err)
 	}

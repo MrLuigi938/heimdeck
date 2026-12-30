@@ -1025,6 +1025,12 @@ func (s *Server) handleChoices(w http.ResponseWriter, r *http.Request) {
 // with a few unreachable services every other request, e.g. deleting a group,
 // queued behind them for minutes.)
 func (s *Server) widget(t store.Tile, lang string, wait time.Duration) (w *integrations.Widget, pending bool, err error) {
+	return s.widgetWait(t, lang, wait, false)
+}
+
+// widgetWait with fresh = true waits for the new result instead of returning a
+// stale one (pending when it does not come in time).
+func (s *Server) widgetWait(t store.Tile, lang string, wait time.Duration, fresh bool) (w *integrations.Widget, pending bool, err error) {
 	key := widgetKey(t.ID, lang)
 	s.mu.Lock()
 	c, ok := s.widgets[key]
@@ -1048,7 +1054,7 @@ func (s *Server) widget(t store.Tile, lang string, wait time.Duration) (w *integ
 		go s.fetchWidget(t, lang, key, gen, done)
 	}
 	s.mu.Unlock()
-	if ok {
+	if ok && !fresh {
 		return c.val, false, c.err // stale, refreshed in the background
 	}
 	select {
@@ -1202,6 +1208,9 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	if err := actioner.Action(ctx, s.instance(t, langOf(r)), body.Action, body.Params); err != nil {
 		slog.Warn("Aktion fehlgeschlagen", "kachel", t.Name, "dienst", t.Integration, "aktion", body.Action, "fehler", logging.Redact(err.Error()))
+		if t.Integration == "scene" && !acc.Own { // its log names the owner's tiles and servers
+			err = errors.New("Die Szene ist nicht ganz durchgelaufen – Näheres sieht, wem sie gehört")
+		}
 		writeErr(w, 502, err)
 		return
 	}

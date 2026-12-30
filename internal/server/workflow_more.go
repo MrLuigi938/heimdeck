@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -33,12 +34,19 @@ func (s *Server) itemHolds(user int64, key, wfKey string, tr ruleTrigger, lang s
 	w = hideParts(w, t.Hide, lang)
 	match := strings.ToLower(strings.TrimSpace(tr.Match))
 	now := map[string]bool{}
-	for _, it := range w.Items {
-		title := strings.TrimSpace(it.Title)
-		if title == "" || match != "" && !strings.Contains(strings.ToLower(title+" "+it.Subtitle), match) {
-			continue
+	see := func(title, more string) {
+		title = strings.TrimSpace(title)
+		if title != "" && (match == "" || strings.Contains(strings.ToLower(title+" "+more), match)) {
+			now[title] = true
 		}
-		now[title] = true
+	}
+	if !w.Recent { // what finished last is not in the queue any more
+		for _, it := range w.Items {
+			see(it.Title, it.Subtitle)
+		}
+		for _, title := range w.Queue {
+			see(title, "")
+		}
 	}
 	s.rules.mu.Lock()
 	st := s.ruleState(key)
@@ -57,28 +65,34 @@ func (s *Server) itemHolds(user int64, key, wfKey string, tr ruleTrigger, lang s
 	if first {
 		return false, "", true // what was there before the workflow ran does not count
 	}
+	// What was found stays until the workflow ran (it may still be in its
+	// cooldown), unless it came back or left again in the meantime.
+	s.rules.mu.Lock()
 	var hits []string
-	if tr.Gone {
-		for k := range prev {
-			if !now[k] {
-				hits = append(hits, k)
-			}
-		}
-	} else {
-		for k := range now {
-			if !prev[k] {
-				hits = append(hits, k)
-			}
+	for _, k := range st.hits {
+		if now[k] != tr.Gone {
+			hits = append(hits, k)
 		}
 	}
+	from, to := now, prev // new: in the list now, not before
+	if tr.Gone {
+		from, to = prev, now
+	}
+	for k := range from {
+		if !to[k] && !slices.Contains(hits, k) && len(hits) < 100 {
+			hits = append(hits, k)
+		}
+	}
+	sort.Strings(hits)
+	st.hits = hits
+	entry := strings.Join(hits, ", ")
+	if len(hits) > 0 {
+		s.ruleState(wfKey).entry = entry
+	}
+	s.rules.mu.Unlock()
 	if len(hits) == 0 {
 		return false, "", true
 	}
-	sort.Strings(hits)
-	entry := strings.Join(hits, ", ")
-	s.rules.mu.Lock()
-	s.ruleState(wfKey).entry = entry
-	s.rules.mu.Unlock()
 	if tr.Gone {
 		return true, i18n.T(lang, "Nicht mehr bei %s: %s", t.Name, clip(entry, 200)), true
 	}

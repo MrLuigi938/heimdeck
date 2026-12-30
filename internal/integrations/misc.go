@@ -536,6 +536,10 @@ func (metube) Fetch(ctx context.Context, in *Instance) (*Widget, error) {
 		Alerts:     failedMsgs(res.Done),
 	}
 	for _, q := range append(res.Queue, res.Pending...) {
+		w.Queue = append(w.Queue, q.Title)
+		if len(w.Items) == 5 {
+			continue
+		}
 		sub := []string{in.Status(q.Status)}
 		if q.Speed != nil && *q.Speed > 0 {
 			sub = append(sub, in.Bytes(*q.Speed)+"/s")
@@ -548,13 +552,10 @@ func (metube) Fetch(ctx context.Context, in *Instance) (*Widget, error) {
 			it.Progress = pct(*q.Percent)
 		}
 		w.Items = append(w.Items, it)
-		if len(w.Items) == 5 {
-			break
-		}
 	}
 	// Nothing running: the latest finished downloads instead of an empty list.
 	if len(w.Items) == 0 && len(res.Done) > 0 {
-		w.ItemsTitle = in.T("Zuletzt fertig")
+		w.ItemsTitle, w.Recent = in.T("Zuletzt fertig"), true
 		for i := len(res.Done) - 1; i >= 0 && len(w.Items) < 5; i-- {
 			d := res.Done[i]
 			it := Item{Title: d.Title, URL: in.Link("/")}

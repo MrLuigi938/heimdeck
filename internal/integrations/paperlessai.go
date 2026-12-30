@@ -453,7 +453,8 @@ func (p paperlessAI) problemItems(ctx context.Context, in *Instance, w *Widget) 
 		json.Unmarshal(raw, &wrap)
 		list = append(wrap.Items, wrap.Results...)
 	}
-	for _, pb := range list {
+	// The number of failed documents is a value of its own; the list shows the first.
+	for _, pb := range list[:min(len(list), 15)] {
 		it := p.docItem(in, pb.DocumentID, pb.Title, pb.Reason, in.T("fehlgeschlagen"))
 		if pb.Status == "skipped" {
 			it.Badge = in.T("übersprungen")

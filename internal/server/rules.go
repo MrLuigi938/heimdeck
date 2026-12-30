@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -155,7 +157,6 @@ type ruleEngine struct {
 	running map[string]context.CancelFunc // user:workflow while it runs (it may wait); stops it
 	last    time.Time                     // the last check round
 	since   time.Time                     // the round before: time triggers due since then fire
-	seq     int
 }
 
 type ruleState struct {
@@ -169,8 +170,9 @@ type ruleState struct {
 	started   bool            // the camera's events were looked at once
 	items     map[string]bool // item: the entries of the list seen last
 	itemsSeen bool
-	emptyOnce bool   // the list was empty once – one more round before that counts
-	entry     string // the entry (or message) that started the workflow, for {Eintrag}
+	emptyOnce bool     // the list was empty once – one more round before that counts
+	hits      []string // item: found, and not reported yet
+	entry     string   // the entry (or message) that started the workflow, for {Eintrag}
 	// The AI watcher: when it last asked, whether a question is under way, and the answer.
 	watchAt    time.Time
 	watchBusy  bool
@@ -296,12 +298,19 @@ func (s *Server) checkRules(ctx context.Context, now time.Time) {
 			if !r.On {
 				continue
 			}
-			if why, fire := s.ruleDue(u.ID, r, now); fire {
+			if why, fire := s.ruleDueSafe(u.ID, r, now); fire {
 				slog.Info("Automation ausgelöst", "regel", r.Name, "benutzer", u.Username, "grund", why)
 				go s.runRule(ctx, u.ID, r, why, runAuto)
 			}
 		}
 	}
+}
+
+// ruleDueSafe: a workflow that makes the check crash must not keep the ones
+// after it – other people's too – from being looked at.
+func (s *Server) ruleDueSafe(user int64, r rule, now time.Time) (why string, fire bool) {
+	defer logging.Recover("Automation prüfen", "regel", r.Name)
+	return s.ruleDue(user, r, now)
 }
 
 func dayOK(days []int, now time.Time) bool {
@@ -317,7 +326,7 @@ func (o ruleOnly) ok(now time.Time) bool {
 	if !dayOK(o.Days, now) {
 		return false
 	}
-	if o.From == "" || o.To == "" {
+	if !hhmmRe.MatchString(o.From) || !hhmmRe.MatchString(o.To) {
 		return true
 	}
 	m, from, to := now.Hour()*60+now.Minute(), minutesOf(o.From), minutesOf(o.To)
@@ -374,13 +383,14 @@ func (s *Server) ruleDue(user int64, r rule, now time.Time) (string, bool) {
 			// Once a day at that time, whatever else says.
 			minute := at.Format("2006-01-02 15:04")
 			done := st.minute == minute
+			first := st.minute == ""
 			st.minute = minute
 			s.rules.mu.Unlock()
-			if done || !r.Only.ok(now) || !s.condsHold(user, lang, r.Conds) {
+			if done || first && s.ranSince(user, r.ID, why, at) || !r.Only.ok(now) || !s.condsHold(user, lang, r.Conds) {
 				continue
 			}
 			s.rules.mu.Lock()
-			wf.lastFire = now
+			wf.lastFire, wf.entry = now, ""
 			s.rules.mu.Unlock()
 			return why, true
 		}
@@ -390,7 +400,7 @@ func (s *Server) ruleDue(user int64, r rule, now time.Time) (string, bool) {
 			continue
 		}
 		wait := !wf.lastFire.IsZero() && now.Sub(wf.lastFire) < r.cooldown()
-		armed := st.armed
+		armed := st.armed || len(st.hits) > 0
 		s.rules.mu.Unlock()
 		// While the conditions do not hold, the trigger stays armed: the
 		// workflow runs as soon as they do (still above 90 % – and now nobody streams).
@@ -398,11 +408,22 @@ func (s *Server) ruleDue(user int64, r rule, now time.Time) (string, bool) {
 			continue
 		}
 		s.rules.mu.Lock()
-		st.armed, wf.lastFire = false, now
+		st.armed, wf.lastFire, st.hits = false, now, nil
+		if tr.Kind != "item" {
+			wf.entry = "" // of an entry that waits for its turn
+		}
 		s.rules.mu.Unlock()
 		return why, true
 	}
 	return "", false
+}
+
+// ranSince says whether the workflow already ran for this reason since a time –
+// before a restart within the minute of its time trigger.
+func (s *Server) ranSince(user int64, id, why string, at time.Time) bool {
+	return s.hasRunRecord(user, id) || slices.ContainsFunc(s.ruleLog(user), func(e ruleLogEntry) bool {
+		return e.Rule == id && e.Why == why && e.At >= at.Unix()
+	})
 }
 
 // ruleDueAll: triggers joined by "and". Every trigger is looked at in every
@@ -419,7 +440,9 @@ func (s *Server) ruleDueAll(user int64, r rule, now time.Time) (string, bool) {
 			all = false
 			continue
 		}
-		cond, why, ok := s.triggerHolds(user, stateKey(user, r.ID, strconv.Itoa(i)), wfKey, tr, now, lang)
+		key := stateKey(user, r.ID, strconv.Itoa(i))
+		cond, why, ok := s.triggerHolds(user, key, wfKey, tr, now, lang)
+		s.dropHits(key) // together with others, an entry counts only in its round
 		if tr.Kind == "webhook" || tr.Kind == "manual" {
 			cond, ok = false, true // a message arrives in hookRules; "by hand" never holds by itself
 		}
@@ -446,6 +469,12 @@ func (s *Server) ruleDueAll(user int64, r rule, now time.Time) (string, bool) {
 	wf.armed, wf.lastFire = false, now
 	s.rules.mu.Unlock()
 	return strings.Join(whys, " · "), true
+}
+
+func (s *Server) dropHits(key string) {
+	s.rules.mu.Lock()
+	s.ruleState(key).hits = nil
+	s.rules.mu.Unlock()
 }
 
 // triggerHolds says whether one trigger is true now (ok: it could be looked at).
@@ -582,7 +611,7 @@ func (s *Server) valueHolds(user, tile int64, stat, op, limit, lang string) (hol
 	}
 	w = hideParts(w, t.Hide, lang) // a value the owner hid is not there
 	for _, st := range w.Stats {
-		if st.Label == stat {
+		if sameLabel(st.Label, stat) { // saved in the language the person used then
 			value, ok = st.Value, true
 			break
 		}
@@ -637,9 +666,17 @@ func (s *Server) condsHold(user int64, lang string, conds []ruleCond) bool {
 type quantity struct {
 	v, raw float64
 	bytes  bool
+	unit   string  // the base unit v is in ("W", "Wh"), when the unit has one
+	factor float64 // v = raw × factor
 }
 
 var byteUnits = map[string]float64{"b": 1, "kb": 1e3, "kib": 1 << 10, "mb": 1e6, "mib": 1 << 20, "gb": 1e9, "gib": 1 << 30, "tb": 1e12, "tib": 1 << 40, "pb": 1e15}
+
+// powerUnits: tiles write 950 W and 1,2 kW, 800 Wh and 1,1 kWh.
+var powerUnits = map[string]struct {
+	base   string
+	factor float64
+}{"W": {"W", 1}, "kW": {"W", 1e3}, "MW": {"W", 1e6}, "GW": {"W", 1e9}, "Wh": {"Wh", 1}, "kWh": {"Wh", 1e3}, "MWh": {"Wh", 1e6}, "GWh": {"Wh", 1e9}}
 
 // parseQuantity reads "1.8 TB", "1,8 TB", "92 %", "11.250" … The language
 // decides only when a separator could be either (one separator, three digits).
@@ -678,15 +715,18 @@ func parseQuantity(s, lang string) (quantity, bool) {
 	if err != nil {
 		return quantity{}, false
 	}
-	q := quantity{v: v, raw: v}
+	q := quantity{v: v, raw: v, factor: 1}
 	if f, ok := byteUnits[strings.ToLower(m[2])]; ok {
-		q.v, q.bytes = v*f, true
+		q.v, q.bytes, q.factor = v*f, true, f
+	} else if u, ok := powerUnits[m[2]]; ok {
+		q.v, q.unit, q.factor = v*u.factor, u.base, u.factor
 	}
 	return q, true
 }
 
 // compareValue says whether value op threshold holds. With a byte unit on
-// both sides the sizes are compared (900 GB < 1 TB); otherwise the numbers.
+// both sides the sizes are compared (900 GB < 1 TB), likewise power and energy
+// (950 W < 1 kW); otherwise the numbers.
 func compareValue(value, op, threshold, lang string) (bool, bool) {
 	got, ok1 := parseQuantity(value, lang)
 	want, ok2 := parseQuantity(threshold, lang)
@@ -694,7 +734,7 @@ func compareValue(value, op, threshold, lang string) (bool, bool) {
 		return false, false
 	}
 	a, b := got.raw, want.raw
-	if got.bytes && want.bytes {
+	if (got.bytes && want.bytes) || (got.unit != "" && got.unit == want.unit) {
 		a, b = got.v, want.v
 	}
 	switch op {
@@ -737,6 +777,7 @@ type wfRun struct {
 	branches  []bool                         // the answers of the top-level "if" steps, in order (for the canvas)
 	entry     string                         // the entry or message that started it, for {Eintrag}
 	started   time.Time
+	stopped   bool      // the rest is not run (the person may not any more)
 	persisted bool      // a record of where it stands is kept (it waited)
 	sends     []runSend // messages, by the channels they go to
 }
@@ -749,12 +790,12 @@ type runSend struct {
 
 // runRule runs the workflow's steps and notes the run in the log.
 func (s *Server) runRule(ctx context.Context, user int64, r rule, why string, mode runMode) ruleLogEntry {
-	return s.runRuleFrom(ctx, user, r, why, mode, nil)
+	return s.runRuleFrom(ctx, user, r, why, mode, nil, "")
 }
 
 // runRuleFrom runs a workflow – from the start, or (from) where a run stood
-// when Heimdeck stopped.
-func (s *Server) runRuleFrom(ctx context.Context, user int64, r rule, why string, mode runMode, from *runRecord) ruleLogEntry {
+// when Heimdeck stopped. entry is the message that started it, if one did.
+func (s *Server) runRuleFrom(ctx context.Context, user int64, r rule, why string, mode runMode, from *runRecord, entry string) ruleLogEntry {
 	defer logging.Recover("Automationen")
 	lang := s.userLang(user)
 	if from != nil {
@@ -792,6 +833,8 @@ func (s *Server) runRuleFrom(ctx context.Context, user int64, r rule, why string
 	run := &wfRun{s: s, ctx: ctx, user: user, lang: lang, r: r, why: why, mode: mode, ok: true, started: time.Now()}
 	if from != nil {
 		run.entry, run.results, run.ok, run.started, run.persisted = from.Entry, from.Results, from.OK, time.Unix(from.Started, 0), true
+	} else if entry != "" {
+		run.entry = entry
 	} else if mode == runAuto {
 		s.rules.mu.Lock()
 		if st := s.rules.state[key]; st != nil {
@@ -894,6 +937,9 @@ func (w *wfRun) steps(list []ruleAction, depth int, place stepPlace) {
 	dry := w.mode == runDry
 	for k, a := range list {
 		pos := place.at(k)
+		if w.stopped {
+			return
+		}
 		if w.ctx.Err() != nil {
 			w.fail(i18n.T(lang, "abgebrochen"))
 			return
@@ -935,11 +981,12 @@ func (w *wfRun) steps(list []ruleAction, depth int, place stepPlace) {
 				w.pictures = append(w.pictures, a.Camera)
 			}
 		case "http":
-			body := w.fill(a.Text)
+			body := w.fillBody(a.Text)
 			if dry {
 				w.results = append(w.results, "🌐 "+i18n.T(lang, "würde aufrufen: %s", a.Method+" "+hostOf(a.URL)))
 				continue
 			}
+			w.passed(pos)
 			status, err := s.callURL(w.ctx, w.user, a.Method, a.URL, body)
 			if err != nil {
 				w.fail("🌐 " + hostOf(a.URL) + ": " + err.Error())
@@ -960,6 +1007,9 @@ func (w *wfRun) steps(list []ruleAction, depth int, place stepPlace) {
 				w.results = append(w.results, "🎬 "+i18n.T(lang, "würde starten: %s", scene.Name))
 			default:
 				mode := w.mode
+				if hasWait(scene.Steps) {
+					w.sendNow() // not only once the scene is over
+				}
 				w.persist(pos, time.Time{}, false) // after a restart: on with the step after the scene
 				e := s.runRule(context.WithValue(w.ctx, sceneDepthKey{}, sceneDepth+1), w.user, scene, i18n.T(lang, "Gestartet von „%s“", w.r.Name), mode)
 				w.results = append(w.results, "🎬 "+scene.Name)
@@ -990,6 +1040,7 @@ func (w *wfRun) steps(list []ruleAction, depth int, place stepPlace) {
 					continue
 				}
 			}
+			w.passed(pos)
 			if err := s.botAction(w.ctx, w.user, lang, proposal{TileID: a.Tile, Action: a.Action, Params: a.Params, Label: a.Label}); err != nil {
 				w.fail(a.Label + ": " + err.Error())
 				if ask {
@@ -1013,6 +1064,11 @@ func (w *wfRun) steps(list []ruleAction, depth int, place stepPlace) {
 			w.results = append(w.results, "⏳ "+i18n.T(lang, "%d Min. gewartet", m))
 			w.persist(pos, wake, false)
 			sleepCtx(w.ctx, time.Until(wake))
+			if w.ctx.Err() == nil && !s.mayAutomate(w.user) { // no longer allowed since
+				w.fail(i18n.T(lang, errAutomationsAdmins.Error()))
+				w.stopped = true
+				return
+			}
 		case "if":
 			if a.If == nil || depth >= 2 {
 				continue
@@ -1061,6 +1117,15 @@ func hasWait(steps []ruleAction) bool {
 	return wait
 }
 
+// askID names a question behind a button in Telegram. Random, not counted: the
+// buttons stay in the chat over a restart, and an old one must never answer a
+// new question.
+func askID() string {
+	b := make([]byte, 8)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
 // askAndWait asks in Telegram whether to press a button and waits for the answer.
 func (s *Server) askAndWait(ctx context.Context, user int64, r rule, why string, a ruleAction, lang string) (bool, error) {
 	chat := strings.TrimSpace(s.settingsFor(user)["telegramChat"])
@@ -1073,8 +1138,7 @@ func (s *Server) askAndWait(ctx context.Context, user int64, r rule, why string,
 	}
 	ask := &ruleAsk{user: user, at: time.Now(), answer: make(chan bool, 1)}
 	s.rules.mu.Lock()
-	s.rules.seq++
-	id := strconv.Itoa(s.rules.seq)
+	id := askID()
 	s.rules.pending[id] = ask
 	for k, p := range s.rules.pending {
 		if time.Since(p.at) > ruleAskTTL {
@@ -1241,11 +1305,9 @@ func (s *Server) hookRules(tileID int64, m integrations.HookMessage) {
 				continue
 			}
 			why := "📨 " + r.Triggers[i].Name + ": " + strings.TrimSpace(firstNonEmptyStr(m.Title, m.Text, m.Value))
-			s.rules.mu.Lock()
-			s.ruleState(stateKey(u.ID, r.ID)).entry = strings.TrimSpace(firstNonEmptyStr(m.Title, m.Text, m.Value))
-			s.rules.mu.Unlock()
+			entry := strings.TrimSpace(firstNonEmptyStr(m.Title, m.Text, m.Value))
 			slog.Info("Automation ausgelöst", "regel", r.Name, "benutzer", u.Username, "grund", why)
-			go s.runRule(context.Background(), u.ID, r, why, runAuto)
+			go s.runRuleFrom(context.Background(), u.ID, r, why, runAuto, nil, entry)
 		}
 	}
 }
@@ -1261,6 +1323,7 @@ func (s *Server) othersHold(user int64, r rule, except int, now time.Time, lang 
 			return false // another moment does not fall on the same instant
 		}
 		cond, _, ok := s.triggerHolds(user, stateKey(user, r.ID, strconv.Itoa(j)), stateKey(user, r.ID), tr, now, lang)
+		s.dropHits(stateKey(user, r.ID, strconv.Itoa(j)))
 		if !ok || !cond {
 			return false
 		}

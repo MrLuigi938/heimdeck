@@ -148,6 +148,14 @@ func weatherSay(in *Instance, d *weatherData, v *WeatherView) string {
 	if len(m.Precip) > 0 {
 		rainingNow = rainingNow || wet(m.Precip[0])
 	}
+	if rainingNow && v.Kind == "snow" {
+		for i := 1; i < len(v.Hours) && i <= 12; i++ {
+			if !wet(v.Hours[i].Precip) && v.Hours[i].Chance < 40 {
+				return in.T("Schnee bis etwa %s", v.Hours[i].Time)
+			}
+		}
+		return in.T("Schnee in den nächsten Stunden")
+	}
 	if rainingNow {
 		// When does it stop: first dry quarter hour, then first dry hour.
 		for i := 1; i < len(m.Precip) && i < len(m.Time); i++ {

@@ -185,7 +185,7 @@ func (s *Server) handleUnlockGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := strconv.FormatInt(uid(r), 10) + ":" + strconv.FormatInt(id, 10)
-	if unlockBlocked(key) {
+	if !unlockTry(key) {
 		writeErr(w, 429, errors.New("Zu viele Fehlversuche – bitte in 15 Minuten noch einmal versuchen"))
 		return
 	}
@@ -193,7 +193,6 @@ func (s *Server) handleUnlockGroup(w http.ResponseWriter, r *http.Request) {
 	// owner's account; unlocked, the group can be deleted or get a new password.
 	if bcrypt.CompareHashAndPassword([]byte(g.PasswordHash), []byte(body.Password)) != nil && !(acc.Own && s.accountPassword(r, body.Password)) {
 		slog.Warn("Entsperren einer geschützten Gruppe fehlgeschlagen", "gruppe", g.Name, "von", r.RemoteAddr)
-		unlockFailed(key)
 		time.Sleep(500 * time.Millisecond) // slow down guessing
 		writeErr(w, 403, errors.New("Falsches Passwort"))
 		return
@@ -204,8 +203,9 @@ func (s *Server) handleUnlockGroup(w http.ResponseWriter, r *http.Request) {
 }
 
 // Failed attempts to unlock a group, per account and group: after five, the
-// group cannot be unlocked by that account for 15 minutes (guessing in parallel
-// does not help either).
+// group cannot be unlocked by that account for 15 minutes. An attempt counts
+// before its password is checked – guessing in parallel does not help – and a
+// right password clears the count.
 type unlockTries struct {
 	mu    sync.Mutex
 	count int
@@ -214,28 +214,22 @@ type unlockTries struct {
 
 var unlockFailures sync.Map // "user:group" → *unlockTries
 
-func unlockBlocked(key string) bool {
-	v, ok := unlockFailures.Load(key)
-	if !ok {
-		return false
-	}
-	t := v.(*unlockTries)
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return time.Now().Before(t.until)
-}
-
-func unlockFailed(key string) {
+// unlockTry counts an attempt and says whether it may go ahead.
+func unlockTry(key string) bool {
 	v, _ := unlockFailures.LoadOrStore(key, &unlockTries{})
 	t := v.(*unlockTries)
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if !t.until.IsZero() && time.Now().After(t.until) {
+	if !t.until.IsZero() {
+		if time.Now().Before(t.until) {
+			return false
+		}
 		t.count, t.until = 0, time.Time{}
 	}
 	if t.count++; t.count >= 5 {
 		t.until = time.Now().Add(15 * time.Minute)
 	}
+	return true
 }
 
 // accountPassword reports whether password is the logged-in user's own password.

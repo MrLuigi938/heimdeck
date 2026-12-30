@@ -65,7 +65,7 @@ func (e embed) Fetch(ctx context.Context, in *Instance) (*Widget, error) {
 	// Whether the page may be embedded hardly ever changes: asked once an hour.
 	// A page that is down says nothing – the browser shows that itself.
 	type verdict struct{ Blocked, Hint string }
-	if r, err := remember(in, "embed|"+in.BaseURL, time.Hour, func() (verdict, error) {
+	if r, err := remember(in, "embed|"+in.Lang+"|"+in.BaseURL, time.Hour, func() (verdict, error) {
 		blocked, hint, err := embedCheck(ctx, in)
 		return verdict{blocked, hint}, err
 	}); err == nil {

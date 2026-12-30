@@ -250,8 +250,9 @@ func (q qbittorrent) Fetch(ctx context.Context, in *Instance) (*Widget, error) {
 	sort.Slice(active, func(i, j int) bool { return active[i].DLSpeed > active[j].DLSpeed })
 	w.ItemsTitle = in.T("Downloads")
 	for i, t := range active {
-		if i == 5 {
-			break
+		w.Queue = append(w.Queue, t.Name)
+		if i >= 5 {
+			continue
 		}
 		w.Items = append(w.Items, q.item(in, t))
 	}
@@ -265,7 +266,7 @@ func (q qbittorrent) Fetch(ctx context.Context, in *Instance) (*Widget, error) {
 		}
 		sort.Slice(done, func(i, j int) bool { return done[i].Done > done[j].Done })
 		if len(done) > 0 {
-			w.ItemsTitle = in.T("Zuletzt fertig")
+			w.ItemsTitle, w.Recent = in.T("Zuletzt fertig"), true
 			for i, t := range done {
 				if i == 5 {
 					break
@@ -508,8 +509,9 @@ func (tr transmission) Fetch(ctx context.Context, in *Instance) (*Widget, error)
 	sort.Slice(active, func(i, j int) bool { return active[i].Rate > active[j].Rate })
 	w.ItemsTitle = in.T("Downloads")
 	for i, t := range active {
-		if i == 5 {
-			break
+		w.Queue = append(w.Queue, t.Name)
+		if i >= 5 {
+			continue
 		}
 		w.Items = append(w.Items, tr.item(in, t))
 	}
@@ -522,7 +524,7 @@ func (tr transmission) Fetch(ctx context.Context, in *Instance) (*Widget, error)
 		}
 		sort.Slice(done, func(i, j int) bool { return done[i].DoneDate > done[j].DoneDate })
 		if len(done) > 0 {
-			w.ItemsTitle = in.T("Zuletzt fertig")
+			w.ItemsTitle, w.Recent = in.T("Zuletzt fertig"), true
 			for i, t := range done {
 				if i == 5 {
 					break
@@ -740,8 +742,9 @@ func (d deluge) Fetch(ctx context.Context, in *Instance) (*Widget, error) {
 	sort.Slice(active, func(i, j int) bool { return active[i].Rate > active[j].Rate })
 	w.ItemsTitle = in.T("Downloads")
 	for i, t := range active {
-		if i == 5 {
-			break
+		w.Queue = append(w.Queue, t.Name)
+		if i >= 5 {
+			continue
 		}
 		w.Items = append(w.Items, d.item(in, t))
 	}
@@ -754,7 +757,7 @@ func (d deluge) Fetch(ctx context.Context, in *Instance) (*Widget, error) {
 		}
 		sort.Slice(done, func(i, j int) bool { return done[i].Done > done[j].Done })
 		if len(done) > 0 {
-			w.ItemsTitle = in.T("Zuletzt fertig")
+			w.ItemsTitle, w.Recent = in.T("Zuletzt fertig"), true
 			for i, t := range done {
 				if i == 5 {
 					break
@@ -925,7 +928,7 @@ func (n nzbget) Fetch(ctx context.Context, in *Instance) (*Widget, error) {
 			w.Alerts = append(w.Alerts, in.T("%d der letzten Downloads fehlgeschlagen", failed))
 		}
 		if len(groups) == 0 && len(hist) > 0 {
-			w.ItemsTitle = in.T("Zuletzt fertig")
+			w.ItemsTitle, w.Recent = in.T("Zuletzt fertig"), true
 			for i, h := range hist {
 				if i == 5 {
 					break
@@ -939,8 +942,9 @@ func (n nzbget) Fetch(ctx context.Context, in *Instance) (*Widget, error) {
 		}
 	}
 	for i, g := range groups {
-		if i == 5 {
-			break
+		w.Queue = append(w.Queue, g.Name)
+		if i >= 5 {
+			continue
 		}
 		it := Item{Title: g.Name, Subtitle: in.Status(strings.ToLower(g.Status)), Badge: in.Bytes(g.FileMB * 1024 * 1024), URL: in.Link("/")}
 		if g.FileMB > 0 {

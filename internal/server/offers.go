@@ -123,7 +123,7 @@ var (
 func (s *Server) checkOffered(user int64, t store.Tile, lang, action string, params map[string]string, label string) error {
 	current, found := s.currentButton(t, lang, action, params)
 	if found {
-		if label != "" && label != current && !strings.HasPrefix(label, current+" · ") {
+		if label != "" && !sameButton(label, current, t.Name) {
 			return errButtonChanged
 		}
 		return nil
@@ -135,6 +135,17 @@ func (s *Server) checkOffered(user int64, t store.Tile, lang, action string, par
 		return errButtonChanged
 	}
 	return errNotOffered
+}
+
+// sameButton compares a button's saved label ("Stop – web · Proxmox") with how
+// the tile calls it now, in either language.
+func sameButton(saved, current, tile string) bool {
+	if saved == current || strings.HasPrefix(saved, current+" · ") {
+		return true
+	}
+	a, of, _ := strings.Cut(strings.TrimSuffix(saved, " · "+tile), " – ")
+	b, now, _ := strings.Cut(current, " – ")
+	return of == now && sameLabel(a, b)
 }
 
 // currentButton finds the button on the tile as it is now (values hidden by

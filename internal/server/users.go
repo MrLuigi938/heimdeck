@@ -187,7 +187,7 @@ func (s *Server) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	slog.Info("Benutzer geändert", "benutzer", u.Username, "rolle", u.Role, "gesperrt", u.Disabled, "extern", u.External, "von", s.username(r))
 	s.forgetUser(u.ID) // live data and status were fetched with the old rights
-	if u.Disabled {
+	if u.Disabled || !s.mayAutomate(u.ID) {
 		s.stopRuns(strconv.FormatInt(u.ID, 10) + ":") // a locked account presses no more buttons
 	}
 	s.kickBots()

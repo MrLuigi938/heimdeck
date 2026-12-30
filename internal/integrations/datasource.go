@@ -281,8 +281,10 @@ func (in *Instance) dsValue(v float64, unit string) string {
 	s := strconv.FormatFloat(v, 'f', -1, 64)
 	if math.Abs(v) >= 100 || v != math.Trunc(v*100)/100 {
 		s = strconv.FormatFloat(v, 'f', map[bool]int{true: 0, false: 2}[math.Abs(v) >= 100], 64)
-		s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
-		if s == "" || s == "-" {
+		if strings.Contains(s, ".") { // only behind the point: 230 stays 230
+			s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
+		}
+		if s == "-0" {
 			s = "0"
 		}
 	}

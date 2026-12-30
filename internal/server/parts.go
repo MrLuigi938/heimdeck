@@ -41,7 +41,7 @@ func hideParts(w *integrations.Widget, hide []string, lang string) *integrations
 		}
 	}
 	if slices.Contains(hide, partItems) {
-		out.Items, out.ItemsTitle = nil, ""
+		out.Items, out.ItemsTitle, out.Queue = nil, "", nil
 	}
 	if slices.Contains(hide, partAlerts) {
 		out.Alerts = nil

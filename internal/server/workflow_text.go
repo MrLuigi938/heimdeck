@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
@@ -62,8 +63,30 @@ func sameLabel(a, b string) bool {
 	return strings.EqualFold(a, b) || strings.EqualFold(i18n.Source(i18n.EN, a), i18n.Source(i18n.EN, b))
 }
 
+// inJSON: braces of a JSON object ({"on": true}), not a building block.
+func inJSON(p string) bool { return strings.HasPrefix(strings.TrimSpace(p), `"`) }
+
+func isJSON(text string) bool {
+	t := strings.TrimSpace(text)
+	return strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[")
+}
+
+// fillBody fills the content of a call. In JSON the values are escaped: an
+// entry with a quote or several lines must neither break it nor add fields.
+func (w *wfRun) fillBody(text string) string {
+	if !isJSON(text) {
+		return w.fill(text)
+	}
+	return w.fillWith(text, func(v string) string {
+		b, _ := json.Marshal(strings.TrimPrefix(v, "\n"))
+		return string(b[1 : len(b)-1])
+	})
+}
+
 // fill puts the current values into a message of this run.
-func (w *wfRun) fill(text string) string {
+func (w *wfRun) fill(text string) string { return w.fillWith(text, nil) }
+
+func (w *wfRun) fillWith(text string, escape func(string) string) string {
 	if !strings.Contains(text, "{") {
 		return text
 	}
@@ -71,12 +94,17 @@ func (w *wfRun) fill(text string) string {
 	last := 0
 	for _, at := range placeholderRe.FindAllStringIndex(text, -1) {
 		m := text[at[0]:at[1]]
+		if inJSON(m[1 : len(m)-1]) {
+			continue
+		}
 		out.WriteString(text[last:at[0]])
 		last = at[1]
 		v, ok := w.placeholder(m[1 : len(m)-1])
 		if !ok {
 			w.results = append(w.results, "⚠ "+i18n.T(w.lang, "Baustein %s nicht gefunden", m))
 			v = m
+		} else if escape != nil {
+			v = escape(v)
 		}
 		// After a list of several lines, the text goes on in a new line.
 		if strings.HasPrefix(v, "\n") && last < len(text) && text[last] != '\n' {
@@ -203,7 +231,7 @@ func (w *wfRun) widgetOf(t store.Tile) *integrations.Widget {
 func (c *ruleCheck) checkPlaceholders(text string) error {
 	for _, m := range placeholderRe.FindAllStringSubmatch(text, -1) {
 		p := m[1]
-		if isGeneral(p) {
+		if isGeneral(p) || inJSON(p) {
 			continue
 		}
 		name, part, ok := splitPlaceholder(p)

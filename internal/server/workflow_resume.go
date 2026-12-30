@@ -80,6 +80,29 @@ func (w *wfRun) persist(at []int, wake time.Time, ask bool) {
 	w.persisted = true
 }
 
+// passed notes, in a run that is continued after a restart, that it is past
+// this step – before the step does something. Otherwise a step would run again
+// after every restart: "wait, then restart the server Heimdeck runs on" would
+// never end.
+func (w *wfRun) passed(at []int) {
+	if !w.persisted {
+		return
+	}
+	w.sendNow()
+	w.persist(at, time.Time{}, false)
+}
+
+// waitForBot gives the Telegram bot, which starts at the same time, a moment.
+func (w *wfRun) waitForBot() {
+	token := w.s.notifySecrets(w.user).TelegramToken
+	for i := 0; i < 40 && token != "" && w.ctx.Err() == nil && w.s.rulesAsk(w.user); i++ {
+		if _, running := w.s.botChats(token); running {
+			return
+		}
+		sleepCtx(w.ctx, 250*time.Millisecond)
+	}
+}
+
 func (s *Server) hasRunRecord(user int64, id string) bool {
 	runsMu.Lock()
 	defer runsMu.Unlock()
@@ -131,6 +154,7 @@ func (w *wfRun) resume(rec *runRecord) {
 			return
 		}
 	}
+	w.waitForBot()
 	at := rec.At
 	if len(at) == 0 || at[0] < 0 || at[0] >= len(w.r.Steps) {
 		return
@@ -199,7 +223,7 @@ func (s *Server) resumeRuns(ctx context.Context) {
 			}
 			slog.Info("Workflow wird fortgesetzt", "regel", r.Name, "benutzer", u.Username, "schritt", strings.Trim(strings.Join(strings.Fields(strings.Trim(jsonInts(rec.At), "[]")), ""), " "))
 			rec := rec
-			go s.runRuleFrom(ctx, u.ID, r, rec.Why, runMode(rec.Mode), &rec)
+			go s.runRuleFrom(ctx, u.ID, r, rec.Why, runMode(rec.Mode), &rec, "")
 		}
 	}
 }

@@ -501,6 +501,7 @@ func (s *Store) DeleteBoard(id int64) error {
 	defer tx.Rollback()
 	for _, q := range []string{
 		`DELETE FROM status_log WHERE tile_id IN (SELECT t.id FROM tiles t JOIN groups g ON t.group_id = g.id WHERE g.board_id = ?)`,
+		`DELETE FROM points WHERE tile_id IN (SELECT t.id FROM tiles t JOIN groups g ON t.group_id = g.id WHERE g.board_id = ?)`,
 		`DELETE FROM tiles WHERE group_id IN (SELECT id FROM groups WHERE board_id = ?)`,
 		`DELETE FROM group_shares WHERE group_id IN (SELECT id FROM groups WHERE board_id = ?)`,
 		`DELETE FROM groups WHERE board_id = ?`,
@@ -521,6 +522,9 @@ func (s *Store) DeleteGroup(id int64) error {
 	}
 	defer tx.Rollback()
 	if _, err := tx.Exec(`DELETE FROM status_log WHERE tile_id IN (SELECT id FROM tiles WHERE group_id = ?)`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM points WHERE tile_id IN (SELECT id FROM tiles WHERE group_id = ?)`, id); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM tiles WHERE group_id = ?`, id); err != nil {
@@ -624,12 +628,24 @@ func (s *Store) SaveTile(t *Tile) error {
 	return err
 }
 
+// DeleteTile removes a tile with everything stored for it: SQLite gives the
+// number of the newest tile to the next one, which must not inherit its values.
 func (s *Store) DeleteTile(id int64) error {
-	_, err := s.db.Exec(`DELETE FROM tiles WHERE id = ?`, id)
-	if err == nil {
-		_, err = s.db.Exec(`DELETE FROM status_log WHERE tile_id = ?`, id)
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
 	}
-	return err
+	defer tx.Rollback()
+	for _, q := range []string{
+		`DELETE FROM tiles WHERE id = ?`,
+		`DELETE FROM status_log WHERE tile_id = ?`,
+		`DELETE FROM points WHERE tile_id = ?`,
+	} {
+		if _, err := tx.Exec(q, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // Layout describes the complete order: groups in order, each with its tile ids in order.

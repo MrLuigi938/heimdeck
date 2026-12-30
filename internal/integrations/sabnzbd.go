@@ -136,11 +136,12 @@ func (s sabnzbd) Fetch(ctx context.Context, in *Instance) (*Widget, error) {
 	if len(q.Slots) == 0 && len(recent) > 0 {
 		// Nothing to download: what finished last instead of an empty list.
 		w.ItemsTitle = in.T("Zuletzt fertig")
-		w.Items = recent
+		w.Items, w.Recent = recent, true
 	}
 	for i, sl := range q.Slots {
-		if i == 5 {
-			break
+		w.Queue = append(w.Queue, strings.ReplaceAll(sl.Filename, ".", " "))
+		if i >= 5 {
+			continue
 		}
 		p, _ := strconv.ParseFloat(sl.Percentage, 64)
 		mb, _ := strconv.ParseFloat(sl.MB, 64)

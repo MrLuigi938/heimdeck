@@ -158,11 +158,16 @@ type Item struct {
 }
 
 type Widget struct {
-	Stats      []Stat   `json:"stats,omitempty"`
-	ItemsTitle string   `json:"itemsTitle,omitempty"`
-	Items      []Item   `json:"items,omitempty"`
-	Alerts     []string `json:"alerts,omitempty"`
-	Actions    []Action `json:"actions,omitempty"`
+	Stats      []Stat `json:"stats,omitempty"`
+	ItemsTitle string `json:"itemsTitle,omitempty"`
+	Items      []Item `json:"items,omitempty"`
+	// For workflows that watch the list: Recent marks a list of what finished
+	// last, shown instead of an empty queue; Queue names all entries when Items
+	// shows only the first few.
+	Recent  bool     `json:"-"`
+	Queue   []string `json:"-"`
+	Alerts  []string `json:"alerts,omitempty"`
+	Actions []Action `json:"actions,omitempty"`
 	// Thumbs shows the items as a grid of their pictures (snapshots, photos).
 	Thumbs bool `json:"thumbs,omitempty"`
 	// Fit: the list may be longer than shown – in the free grid the tile shows
