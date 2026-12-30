@@ -629,8 +629,8 @@ export const en = {
   'darf Knöpfe benutzen': 'may use buttons',
   'Freigabe beenden': 'Stop sharing',
   'Noch niemand zum Teilen da. Ein Admin kann unter „Benutzerverwaltung“ weitere Personen einladen.': 'Nobody to share with yet. An admin can invite more people under “Users”.',
-  'Geteilte Dashboards erscheinen bei der anderen Person erst, wenn sie zustimmt. Sie kann nichts verändern – Knöpfe wie Schalten oder Pausieren nur, wenn du sie erlaubst. Ausfall-Meldungen bekommst nur du.':
-    'A shared dashboard only shows up for the other person once they accept it. They cannot change anything – buttons like switching or pausing only if you allow them. Only you get the outage alerts.',
+  'Geteilte Dashboards erscheinen bei der anderen Person erst, wenn sie zustimmt. Sie sieht deine Anordnung und die Bereiche, die du freigibst, und kann nichts verändern – Knöpfe wie Schalten oder Pausieren nur, wenn du sie erlaubst. Ausfall-Meldungen bekommst nur du.':
+    'Shared dashboards only appear for the other person once they accept. They see your arrangement and the areas you allow, and cannot change anything – buttons such as switching or pausing only if you allow them. Outage messages only go to you.',
   '„{board}“ an {name} freigegeben – sobald angenommen, erscheint es dort.': '“{board}” shared with {name} – it shows up there once accepted.',
   'Freigabe von „{board}“ für {name} beenden?': 'Stop sharing “{board}” with {name}?',
   '„{board}“ ist jetzt in deiner Dashboard-Liste.': '“{board}” is now in your list of dashboards.',
@@ -1725,4 +1725,10 @@ export const en = {
   'Nicht übernommen: {list}': 'Not imported: {list}',
   'Dieser Teil ließ sich nicht laden. Meist wurde Heimdeck gerade aktualisiert – dann hilft es, die Seite neu zu laden.': 'This part could not be loaded. Usually Heimdeck has just been updated – reloading the page helps then.',
   'Seite neu laden?': 'Reload the page?',
+  'Was {name} sieht': 'What {name} sees',
+  'Ausgeschaltetes wird gar nicht erst übertragen – auch nicht in der Suche oder an die KI der Person. Neue Gruppen und Blöcke sind zuerst sichtbar.': 'What is switched off is not sent at all – not in the search or to that person\'s AI either. New groups and blocks are visible at first.',
+  'Auf diesem Dashboard gibt es noch keine Gruppen oder Blöcke.': 'This dashboard has no groups or blocks yet.',
+  '{n} ausgeblendet': '{n} hidden',
+  'Bereiche …': 'Areas …',
+  'Noch keine Kacheln.': 'No tiles yet.',
 };

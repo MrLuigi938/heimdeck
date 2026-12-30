@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	"github.com/heimdeck/heimdeck/internal/auth"
 	"github.com/heimdeck/heimdeck/internal/store"
@@ -64,6 +65,8 @@ func (s *Server) adminOnly(h http.HandlerFunc) http.HandlerFunc {
 type boardAccess struct {
 	Own bool // owner: everything
 	Act bool // may use buttons (owner, or a share with actions)
+	// Hidden are the groups and info blocks the owner keeps from this user.
+	Hidden []string
 }
 
 // boardsFor returns the dashboards a user sees: their own and the accepted shares.
@@ -82,7 +85,7 @@ func (s *Server) boardsFor(user int64) (map[int64]boardAccess, error) {
 	}
 	for _, sh := range shares {
 		if sh.Accepted {
-			out[sh.BoardID] = boardAccess{Act: sh.Actions}
+			out[sh.BoardID] = boardAccess{Act: sh.Actions, Hidden: sh.Hidden}
 		}
 	}
 	return out, nil
@@ -100,8 +103,13 @@ func (s *Server) groupsFor(user int64) (map[int64]boardAccess, error) {
 		return nil, err
 	}
 	out := map[int64]boardAccess{}
+	hidden := map[int64]bool{}
 	for _, g := range groups {
 		if acc, ok := boards[g.BoardID]; ok {
+			if slices.Contains(acc.Hidden, groupArea(g.ID)) {
+				hidden[g.ID] = true
+				continue
+			}
 			out[g.ID] = acc
 		}
 	}
@@ -110,7 +118,7 @@ func (s *Server) groupsFor(user int64) (map[int64]boardAccess, error) {
 		return nil, err
 	}
 	for _, sh := range shares {
-		if _, ok := out[sh.GroupID]; !ok && sh.Accepted {
+		if _, ok := out[sh.GroupID]; !ok && sh.Accepted && !hidden[sh.GroupID] {
 			out[sh.GroupID] = boardAccess{Act: sh.Actions}
 		}
 	}

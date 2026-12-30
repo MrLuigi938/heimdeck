@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/fnv"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -44,7 +45,7 @@ func (s *Server) pageBlocks(user int64) []pageBlock {
 	}
 	raw := s.settingsFor(user)["pageLayout"]
 	if raw == "" || json.Unmarshal([]byte(raw), &all) != nil {
-		return nil
+		return s.sharedBlocks(user)
 	}
 	boards, err := s.store.Boards()
 	if err != nil {
@@ -73,6 +74,30 @@ func (s *Server) pageBlocks(user int64) []pageBlock {
 		slices.Sort(ids)
 		for _, id := range ids {
 			out = append(out, l.Blocks[id])
+		}
+	}
+	return append(out, s.sharedBlocks(user)...)
+}
+
+// sharedBlocks are the blocks on dashboards others share with the user, as far
+// as they show something of their own (no tile).
+func (s *Server) sharedBlocks(user int64) []pageBlock {
+	shares, err := s.store.SharesFor(user)
+	if err != nil {
+		return nil
+	}
+	var out []pageBlock
+	for _, sh := range shares {
+		if !sh.Accepted {
+			continue
+		}
+		blocks, _ := s.sharedLayout(sh, func(int64) bool { return false })["blocks"].(map[string]any)
+		for _, id := range slices.Sorted(maps.Keys(blocks)) {
+			b, _ := json.Marshal(blocks[id])
+			var one pageBlock
+			if json.Unmarshal(b, &one) == nil {
+				out = append(out, one)
+			}
 		}
 	}
 	return out

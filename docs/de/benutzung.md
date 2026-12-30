@@ -75,6 +75,8 @@ Jede Person bekommt ein eigenes Konto mit eigenen Dashboards, Einstellungen und 
 
 *Einstellungen → Dashboards → Teilen mit …*: Die andere Person sieht eine Anfrage auf ihrem Dashboard und muss sie **annehmen**. Danach steht das Dashboard in ihrem Dashboard-Menü unter *Mit dir geteilt*.
 
+- Das Dashboard bringt deine **freie Anordnung samt Info-Blöcken** mit (Wetter, Notizen, Uhr …). Blöcke, die eine Kachel eines anderen Dashboards zeigen, bleiben draußen.
+- Vor dem Teilen – und später über **Bereiche …** neben der Person – legst du fest, **was diese Person sieht**: Schalte Gruppen oder Blöcke aus, die sie nicht bekommen soll. Ausgeschaltetes wird gar nicht erst übertragen, auch nicht an ihre Suche oder KI. Neue Gruppen und Blöcke sind zuerst sichtbar.
 - Geteilte Dashboards sind **nur zum Ansehen**: nichts lässt sich verschieben, bearbeiten oder löschen, und die Einstellungen der Kacheln (Schlüssel, Adressen fürs Backend) werden nie mitgeschickt.
 - **Knöpfe** (Licht schalten, Downloads pausieren …) sind aus und lassen sich pro Freigabe erlauben.
 - Ausfall-Meldungen gehen nur an den Besitzer einer Kachel.

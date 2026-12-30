@@ -74,6 +74,8 @@ Everyone gets their own account with their own dashboards, settings and notifica
 
 *Settings → Dashboards → Share with …*: the other person sees a request on their dashboard and has to **accept** it. The dashboard then shows up in their dashboard menu under *Shared with you*.
 
+- The dashboard comes with your **free arrangement and its info blocks** (weather, notes, clock …). Blocks that show a tile of another dashboard stay out.
+- Before sharing – and later with **Areas …** next to the person – you choose **what that person sees**: switch off groups or blocks they should not have. What is off is not sent at all, not even to their search or AI. New groups and blocks are visible at first.
 - Shared dashboards are **view only**: nothing can be moved, edited or deleted, and the settings of the tiles (keys, addresses for the backend) are never sent.
 - **Buttons** (switching lights, pausing downloads …) are off and can be allowed per share.
 - Outage alerts only go to the owner of a tile.

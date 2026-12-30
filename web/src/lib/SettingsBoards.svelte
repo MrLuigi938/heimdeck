@@ -113,7 +113,7 @@
     <button class="primary"><Sym n="plus" size={16} /> {t('Anlegen')}</button>
   </form>
 </SetGroup>
-<Shares boards={rows} {groups} {onSaved} {onSwitchBoard} {onClose} />
+<Shares pageLayout={s.pageLayout} boards={rows} {groups} {onSaved} {onSwitchBoard} {onClose} />
 
 <style>
   .line { display: flex; align-items: center; gap: 8px; padding: 12px 16px; }

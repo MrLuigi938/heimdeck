@@ -10,8 +10,9 @@
   import { t } from './i18n.svelte.js';
   import LoadError from './LoadError.svelte';
   import { confirmDialog } from './dialog.svelte.js';
+  import { BLOCK_TYPES } from './infoBlocks.js';
 
-  let { boards = [], groups = [], onSaved, onSwitchBoard, onClose } = $props();
+  let { boards = [], groups = [], pageLayout = '', onSaved, onSwitchBoard, onClose } = $props();
 
   let people = $state([]);
   let incoming = $state([]);
@@ -44,10 +45,47 @@
   const sharesOf = (b) => outgoing.filter((s) => s.boardId === b.id);
   const notYet = (b) => people.filter((p) => !sharesOf(b).some((s) => s.userId === p.id));
 
-  async function share(b, p) {
-    picking = 0;
+  // What one person sees of a dashboard: its groups, and the info blocks of its
+  // free arrangement. Opened before the first share goes out (fresh) and later
+  // from the person's row, where every change is saved at once.
+  let areas = $state(null); // { board, user, name, hidden: [], actions, fresh }
+  let layouts = $derived.by(() => { try { return JSON.parse(pageLayout || '{}') || {}; } catch { return {}; } });
+  const layoutOf = (b) => { const l = layouts.boards?.[b.id] || layouts.all; return l?.mode === 'free' ? l : null; };
+  const blockHint = (x) => String(x.opt?.text || x.opt?.place || x.opt?.label || '').replace(/\s+/g, ' ').slice(0, 60);
+  const areasOf = (b) => [
+    ...groupsOf(b).map((g) => ({ id: 'g' + g.id, icon: 'kacheln', name: g.name, hint: '' })),
+    ...Object.entries(layoutOf(b)?.blocks || {}).filter(([, x]) => BLOCK_TYPES[x.type])
+      .map(([id, x]) => ({ id, icon: BLOCK_TYPES[x.type].icon, name: t(BLOCK_TYPES[x.type].name), hint: blockHint(x) })),
+  ];
+  // Only what still exists counts.
+  const hiddenOf = (b, s) => (s.hidden || []).filter((id) => areasOf(b).some((a) => a.id === id));
+  function openAreas(b, s) {
+    areas = areas?.board === b.id && areas.user === s.userId ? null : { board: b.id, user: s.userId, name: s.username, hidden: [...(s.hidden || [])], actions: s.actions, fresh: false };
+  }
+  async function setArea(id, box) {
+    const before = areas.hidden;
+    const hidden = box.checked ? before.filter((x) => x !== id) : [...before, id];
+    areas.hidden = hidden;
+    if (areas.fresh) return;
+    const { board, user, actions } = areas;
     try {
-      await put(`/boards/${b.id}/shares/${p.id}`, { actions: false });
+      await put(`/boards/${board}/shares/${user}`, { actions, hidden });
+      await load();
+    } catch (e) {
+      if (areas?.user === user && areas.board === board) areas.hidden = before;
+      box.checked = !box.checked;
+      toast(e.message, 'bad');
+    }
+  }
+  function startShare(b, p) {
+    picking = 0;
+    areas = { board: b.id, user: p.id, name: p.username, hidden: [], actions: false, fresh: true };
+  }
+
+  async function share(b, p) {
+    try {
+      await put(`/boards/${b.id}/shares/${p.id}`, { actions: areas.actions, hidden: areas.hidden });
+      areas = null;
       toast(t('„{board}“ an {name} freigegeben – sobald angenommen, erscheint es dort.', { board: t(b.name), name: p.username }));
       load();
     } catch (e) {
@@ -59,6 +97,7 @@
     const on = box.checked;
     try {
       await put(`/boards/${s.boardId}/shares/${s.userId}`, { actions: on });
+      if (areas?.board === s.boardId && areas.user === s.userId) areas.actions = on;
       load();
     } catch (e) {
       box.checked = !on;
@@ -70,6 +109,7 @@
     if (!ok) return;
     try {
       await del(`/boards/${s.boardId}/shares/${s.userId}`);
+      if (areas?.board === s.boardId && areas.user === s.userId) areas = null;
       load();
     } catch (e) {
       toast(e.message, 'bad');
@@ -154,6 +194,34 @@
 
 <svelte:window onclick={(e) => picking && !e.target.closest('.pick') && (picking = 0)} />
 
+{#snippet areaPick(b)}
+  <div class="areas">
+    <div class="a-head">
+      <b>{t('Was {name} sieht', { name: areas.name })}</b>
+      <span class="help">{t('Ausgeschaltetes wird gar nicht erst übertragen – auch nicht in der Suche oder an die KI der Person. Neue Gruppen und Blöcke sind zuerst sichtbar.')}</span>
+    </div>
+    <div class="a-list">
+      {#each areasOf(b) as a (a.id)}
+        <label class="area">
+          <Sym n={a.icon} size={18} />
+          <span class="a-name">{a.name}{#if a.hint}<span class="help">{a.hint}</span>{/if}</span>
+          <input class="switch" type="checkbox" role="switch" checked={!areas.hidden.includes(a.id)} onchange={(e) => setArea(a.id, e.currentTarget)} />
+        </label>
+      {:else}
+        <span class="help">{t('Auf diesem Dashboard gibt es noch keine Gruppen oder Blöcke.')}</span>
+      {/each}
+    </div>
+    {#if areas.fresh}
+      <div class="a-foot">
+        <label class="check small-check"><input type="checkbox" bind:checked={areas.actions} /> {t('darf Knöpfe benutzen')}</label>
+        <span class="spacer"></span>
+        <button onclick={() => (areas = null)}>{t('Abbrechen')}</button>
+        <button class="primary" onclick={() => share(b, { id: areas.user, username: areas.name })}>{t('Teilen')}</button>
+      </div>
+    {/if}
+  </div>
+{/snippet}
+
 {#if failed && !loaded}<LoadError message={failed} onRetry={load} />{/if}
 {#if loaded}
   {#if incoming.length || groupsIn.length}
@@ -197,7 +265,7 @@
   </SetGroup>
   {/if}
 
-  <SetGroup title={t('Teilen')} note={people.length ? t('Geteilte Dashboards erscheinen bei der anderen Person erst, wenn sie zustimmt. Sie kann nichts verändern – Knöpfe wie Schalten oder Pausieren nur, wenn du sie erlaubst. Ausfall-Meldungen bekommst nur du.') : ''}>
+  <SetGroup title={t('Teilen')} note={people.length ? t('Geteilte Dashboards erscheinen bei der anderen Person erst, wenn sie zustimmt. Sie sieht deine Anordnung und die Bereiche, die du freigibst, und kann nichts verändern – Knöpfe wie Schalten oder Pausieren nur, wenn du sie erlaubst. Ausfall-Meldungen bekommst nur du.') : ''}>
   {#if !people.length}
     <p class="nobody">{t('Noch niemand zum Teilen da. Ein Admin kann unter „Benutzer“ weitere Personen einladen.')}</p>
   {:else}
@@ -216,7 +284,7 @@
               {#if picking === b.id}
                 <div class="menu card" role="menu">
                   {#each notYet(b) as p (p.id)}
-                    <button role="menuitem" onclick={() => share(b, p)}>{p.username}</button>
+                    <button role="menuitem" onclick={() => startShare(b, p)}>{p.username}</button>
                   {/each}
                 </div>
               {/if}
@@ -241,6 +309,7 @@
             </div>
           </div>
         {/if}
+        {#if areas?.fresh && areas.board === b.id}{@render areaPick(b)}{/if}
         {#each groupSharesOf(b) as s (s.groupId + ':' + s.userId)}
           <div class="share">
             <span class="avatar" aria-hidden="true">{s.username.slice(0, 1).toUpperCase()}</span>
@@ -257,11 +326,13 @@
             <span class="avatar" aria-hidden="true">{s.username.slice(0, 1).toUpperCase()}</span>
             <div class="what">
               <b>{s.username}</b>
-              <span class="help"><Sym n={s.accepted ? 'haken' : 'sanduhr'} /> {s.accepted ? t('angenommen') : t('wartet auf Zustimmung')}</span>
+              <span class="help"><Sym n={s.accepted ? 'haken' : 'sanduhr'} /> {s.accepted ? t('angenommen') : t('wartet auf Zustimmung')}{#if hiddenOf(b, s).length} · {t('{n} ausgeblendet', { n: hiddenOf(b, s).length })}{/if}</span>
             </div>
+            <button class="a-open" class:on={areas?.board === b.id && areas.user === s.userId} aria-expanded={areas?.board === b.id && areas.user === s.userId} onclick={() => openAreas(b, s)}><Sym n="auge" /> {t('Bereiche …')}</button>
             <label class="check small-check"><input type="checkbox" checked={s.actions} onchange={(e) => setActions(s, e.currentTarget)} /> {t('darf Knöpfe benutzen')}</label>
             <button class="ghost icon" onclick={() => unshare(s)} title={t('Freigabe beenden')} aria-label={t('Freigabe beenden')}><Sym n="kreuz" /></button>
           </div>
+          {#if areas && !areas.fresh && areas.board === b.id && areas.user === s.userId}{@render areaPick(b)}{/if}
         {/each}
       </div>
     {/each}
@@ -278,6 +349,14 @@
   .group-list { display: flex; flex-wrap: wrap; gap: 6px 16px; }
   .group-pick .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .group-pick select { width: auto; }
+  .areas { display: grid; gap: 12px; padding: 12px; border-radius: var(--r-sm); background: var(--surface-2); }
+  .a-head { display: grid; gap: 2px; }
+  .a-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 20px; }
+  .area { display: flex; align-items: center; gap: 10px; min-height: var(--h); cursor: pointer; }
+  .a-name { flex: 1; min-width: 0; display: grid; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .a-name .help { overflow: hidden; text-overflow: ellipsis; }
+  .a-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .share:has(.a-open) { grid-template-columns: 30px minmax(0, 1fr) auto auto auto; }
   .on { border-color: var(--accent); color: var(--accent-text); }
   .b-icon { width: 22px; text-align: center; }
   .share { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; }
@@ -295,7 +374,9 @@
   .menu button:hover { background: var(--surface-2); }
   @media (max-width: 640px) {
     .share { grid-template-columns: 30px minmax(0, 1fr) auto; }
-    .small-check { grid-column: 2 / -1; }
+    .share:has(.a-open) { grid-template-columns: 30px minmax(0, 1fr) auto; }
+    .a-open { grid-column: 2 / -1; justify-self: start; }
+    .share .small-check { grid-column: 2 / -1; }
     .share.in .acts { grid-column: 1 / -1; justify-content: flex-end; }
   }
 </style>

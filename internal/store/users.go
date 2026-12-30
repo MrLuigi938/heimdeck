@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -211,9 +212,12 @@ type Share struct {
 	Accepted  bool   `json:"accepted"`
 	Actions   bool   `json:"actions"`
 	Created   int64  `json:"created"`
+	// Hidden are the parts the owner keeps from this person: groups ("g12")
+	// and info blocks ("i1a"). Only the owner gets to see the list.
+	Hidden []string `json:"hidden,omitempty"`
 }
 
-const shareQuery = `SELECT s.board_id, b.name, b.icon, b.owner_id, o.username, s.user_id, u.username, s.accepted, s.actions, s.created
+const shareQuery = `SELECT s.board_id, b.name, b.icon, b.owner_id, o.username, s.user_id, u.username, s.accepted, s.actions, s.created, s.hidden
 	FROM shares s JOIN boards b ON b.id = s.board_id JOIN users o ON o.id = b.owner_id JOIN users u ON u.id = s.user_id`
 
 func (s *Store) queryShares(where string, args ...any) ([]Share, error) {
@@ -225,8 +229,12 @@ func (s *Store) queryShares(where string, args ...any) ([]Share, error) {
 	out := []Share{}
 	for rows.Next() {
 		var sh Share
-		if err := rows.Scan(&sh.BoardID, &sh.BoardName, &sh.BoardIcon, &sh.OwnerID, &sh.Owner, &sh.UserID, &sh.Username, &sh.Accepted, &sh.Actions, &sh.Created); err != nil {
+		var hidden string
+		if err := rows.Scan(&sh.BoardID, &sh.BoardName, &sh.BoardIcon, &sh.OwnerID, &sh.Owner, &sh.UserID, &sh.Username, &sh.Accepted, &sh.Actions, &sh.Created, &hidden); err != nil {
 			return nil, err
+		}
+		if hidden != "" {
+			sh.Hidden = strings.Split(hidden, ",")
 		}
 		out = append(out, sh)
 	}
@@ -255,10 +263,10 @@ func (s *Store) Share(boardID, uid int64) (Share, error) {
 }
 
 // OfferShare offers a dashboard to a user; an existing share keeps its state
-// and only gets the new permission.
-func (s *Store) OfferShare(boardID, uid int64, actions bool) error {
-	_, err := s.db.Exec(`INSERT INTO shares (board_id, user_id, actions, created) VALUES (?, ?, ?, ?)
-		ON CONFLICT(board_id, user_id) DO UPDATE SET actions = excluded.actions`, boardID, uid, actions, time.Now().Unix())
+// and only gets the new permission and hidden parts.
+func (s *Store) OfferShare(boardID, uid int64, actions bool, hidden []string) error {
+	_, err := s.db.Exec(`INSERT INTO shares (board_id, user_id, actions, hidden, created) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(board_id, user_id) DO UPDATE SET actions = excluded.actions, hidden = excluded.hidden`, boardID, uid, actions, strings.Join(hidden, ","), time.Now().Unix())
 	return err
 }
 

@@ -224,6 +224,8 @@ type boardDTO struct {
 	Shared bool   `json:"shared,omitempty"`
 	Owner  string `json:"owner,omitempty"`
 	CanAct bool   `json:"canAct"`
+	// Layout is the owner's free arrangement of a shared dashboard.
+	Layout map[string]any `json:"layout,omitempty"`
 }
 
 func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
@@ -259,13 +261,16 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	requests := []store.Share{}
+	shareOf := map[int64]store.Share{}
 	for _, sh := range shares {
 		if !sh.Accepted {
+			sh.Hidden = nil
 			requests = append(requests, sh)
 			continue
 		}
 		if b, err := s.store.Board(sh.BoardID); err == nil {
 			boards = append(boards, boardDTO{Board: b, Shared: true, Owner: sh.Owner, CanAct: sh.Actions})
+			shareOf[b.ID] = sh
 		}
 	}
 	visible := map[int64]bool{}
@@ -322,10 +327,13 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 	for _, g := range groups {
 		boardOf[g.ID] = g.BoardID
 	}
+	keptBack := func(group int64) bool {
+		return slices.Contains(shareOf[boardOf[group]].Hidden, groupArea(group))
+	}
 	hasProxmox := false
 	byGroup := map[int64][]tileDTO{}
 	for _, t := range tiles {
-		if !visible[boardOf[t.GroupID]] && sharedGroup[t.GroupID] == 0 {
+		if !visible[boardOf[t.GroupID]] && sharedGroup[t.GroupID] == 0 || keptBack(t.GroupID) {
 			continue
 		}
 		hasProxmox = hasProxmox || t.Integration == "proxmox"
@@ -341,7 +349,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 	for _, g := range groups {
 		if vb := sharedGroup[g.ID]; vb != 0 {
 			g.BoardID = vb
-		} else if !visible[g.BoardID] {
+		} else if !visible[g.BoardID] || keptBack(g.ID) {
 			continue
 		}
 		ts := byGroup[g.ID]
@@ -349,6 +357,19 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			ts = []tileDTO{}
 		}
 		out = append(out, groupDTO{Group: g, Locked: locked[g.ID], Tiles: ts})
+	}
+	for i, b := range boards {
+		sh, ok := shareOf[b.ID]
+		if !ok {
+			continue
+		}
+		tileOK := func(id int64) bool {
+			return slices.ContainsFunc(tiles, func(t store.Tile) bool {
+				return t.ID == id && boardOf[t.GroupID] == sh.BoardID && !locked[t.GroupID] && !keptBack(t.GroupID)
+			})
+		}
+		boards[i].Layout = s.sharedLayout(sh, tileOK)
+		boards[i].Background = visibleAlbums(b.Background, tileOK)
 	}
 	data := map[string]any{
 		"settings":      settings,

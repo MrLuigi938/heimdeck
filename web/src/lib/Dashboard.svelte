@@ -780,7 +780,8 @@
   let draft = $state(null);
   let arranging = $state(false);
   let pageGrid = $state();
-  let activeLayout = $derived(draft ? draft.layout : ownLayout || layouts.all || null);
+  // A shared dashboard comes with its owner's arrangement (without what they keep to themselves).
+  let activeLayout = $derived(draft ? draft.layout : (board?.shared && board.layout) || ownLayout || layouts.all || null);
   let freeOn = $derived(activeLayout?.mode === 'free');
   let freePage = $derived(freeOn && device !== 'phone' && !display && (allTiles.length > 0 || Object.keys(activeLayout?.blocks || {}).length > 0));
   let pagePositions = $derived(activeLayout ? (device === 'tablet' && activeLayout.tablet) || activeLayout.desktop || {} : {});
@@ -1396,7 +1397,7 @@
           {:else}
             <div class="grid" class:uniform={isUniform(group)} class:compact={!!compactOf(group)}>
               {#if !group.tiles.length && !editMode}
-                <p class="empty-group on-bg"><SymText text={t('Noch keine Kacheln – über ✎ oben rechts hinzufügen.')} /></p>
+                <p class="empty-group on-bg"><SymText text={readOnly ? t('Noch keine Kacheln.') : t('Noch keine Kacheln – über ✎ oben rechts hinzufügen.')} /></p>
               {/if}
               {#each group.tiles as tile (tile.id)}
                 <div class="slot" class:drop={dropTarget === tile.id && dragging !== tile.id} class:dragging={dragging === tile.id}>
@@ -1656,7 +1657,7 @@
   .fit-board { width: 100%; max-width: 280px; height: var(--ctl); flex: none !important; margin: auto; align-self: center; display: flex; }
   :global(.pcell.at-left) .fit-board { margin-left: 0; align-self: flex-start; }
   :global(.pcell.at-right:not(.at-left)) .fit-board { margin-right: 0; align-self: flex-end; }
-  .fit-board .boards { width: 100%; }
+  .fit-board .boards { width: 100%; height: 100%; }
   .fit-board .board-btn { width: 100%; height: 100%; min-height: 0; font-size: var(--ctl-font); padding: 0 12px; gap: 8px; justify-content: flex-start; border-radius: var(--r-sm); }
   .fit-board .caret { margin-left: auto; }
   .arrangebar { border-color: var(--accent); }

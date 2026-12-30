@@ -345,6 +345,9 @@ func (s *Server) handleShares(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err)
 		return
 	}
+	for i := range in {
+		in[i].Hidden = nil // that something is hidden is the owner's business
+	}
 	groupsIn, err := s.store.GroupSharesFor(uid(r))
 	if err != nil {
 		writeErr(w, 500, err)
@@ -379,7 +382,8 @@ func (s *Server) handleShareBoard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Actions bool `json:"actions"`
+		Actions bool      `json:"actions"`
+		Hidden  *[]string `json:"hidden"` // left out: stays as it is
 	}
 	if err := readJSON(r, &body); err != nil {
 		writeErr(w, 400, err)
@@ -395,7 +399,20 @@ func (s *Server) handleShareBoard(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errors.New("unbekannter Benutzer"))
 		return
 	}
-	if err := s.store.OfferShare(id, target, body.Actions); err != nil {
+	var hidden []string
+	if body.Hidden != nil {
+		var ok bool
+		if hidden, ok = hiddenAreas(*body.Hidden); !ok {
+			writeErr(w, 400, errors.New("ungültige Anfrage"))
+			return
+		}
+	} else if old, err := s.store.Share(id, target); err == nil {
+		hidden = old.Hidden
+	} else if !errors.Is(err, store.ErrNotFound) {
+		writeErr(w, 500, err) // not knowing what was hidden must not show it
+		return
+	}
+	if err := s.store.OfferShare(id, target, body.Actions, hidden); err != nil {
 		writeErr(w, 500, err)
 		return
 	}
