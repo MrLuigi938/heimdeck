@@ -1,5 +1,6 @@
 <script>
   import { t } from './i18n.svelte.js';
+  import { focusTrap } from './focusTrap.js';
 
   // Closes via ✕, the dialog's own Cancel button or Esc – not by clicking next
   // to it, which threw away everything typed when a text selection ended outside.
@@ -28,7 +29,7 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="backdrop" class:top role="presentation" bind:this={backdrop}>
-  <div class="modal card {size}" class:wide role="dialog" aria-modal="true" aria-label={title}>
+  <div class="modal card {size}" class:wide role="dialog" aria-modal="true" aria-label={title} use:focusTrap>
     <header>
       <h2>{title}</h2>
       <button class="ghost icon" onclick={onClose} aria-label={t('Schließen')}>✕</button>
@@ -49,6 +50,7 @@
     width: min(540px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
     display: flex; flex-direction: column; background: var(--surface-solid); overflow: hidden;
   }
+  .modal:focus { outline: none; }
   .modal.wide { width: min(780px, 100%); }
   .modal.settings { width: min(940px, 100%); height: min(720px, calc(100dvh - 32px)); }
   .modal.settings .body { padding: 0; overflow: hidden; display: block; }

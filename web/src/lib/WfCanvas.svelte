@@ -253,12 +253,16 @@
     }
   }
   let moveTarget = $state(null);
+  function openNode(nd) {
+    if (nd.join) wf.all = !wf.all;
+    else if (nd.end) addStep({ i: wf.steps.length }, 'notify');
+    else sel = nd.sel;
+  }
+  // Enter and space: a click without a pointer (the pointer is handled in up).
+  const keyOpen = (e, nd) => e.detail === 0 && openNode(nd);
   function up() {
     if (drag?.kind === 'node' && !drag.moved) {
-      const nd = drag.nd;
-      if (nd.join) wf.all = !wf.all;
-      else if (nd.end) addStep({ i: wf.steps.length }, 'notify');
-      else sel = nd.sel;
+      openNode(drag.nd);
     } else if (drag?.kind === 'node' && moveTarget) {
       moveStep(drag.nd.sel, moveTarget);
     }
@@ -468,11 +472,11 @@
     {/each}
     {#each graph.nodes as nd (nd.key)}
       {#if nd.join}
-        <button class="join" style="left: {nd.x}px; top: {nd.y}px" onpointerdown={(e) => downNode(e, nd)} title={t('Zwischen „oder“ und „und“ wechseln')}>{wf.all ? t('und') : t('oder')}</button>
+        <button class="join" style="left: {nd.x}px; top: {nd.y}px" onpointerdown={(e) => downNode(e, nd)} onclick={(e) => keyOpen(e, nd)} title={t('Zwischen „oder“ und „und“ wechseln')}>{wf.all ? t('und') : t('oder')}</button>
       {:else if nd.end}
-        <button class="endnode" style="left: {nd.x}px; top: {nd.y}px" onpointerdown={(e) => downNode(e, nd)} ondragover={(ev) => ev.preventDefault()} ondrop={(ev) => dropOn(ev, { i: wf.steps.length })} title={t('Schritt anhängen')} aria-label={t('Schritt anhängen')}>＋</button>
+        <button class="endnode" style="left: {nd.x}px; top: {nd.y}px" onpointerdown={(e) => downNode(e, nd)} onclick={(e) => keyOpen(e, nd)} ondragover={(ev) => ev.preventDefault()} ondrop={(ev) => dropOn(ev, { i: wf.steps.length })} title={t('Schritt anhängen')} aria-label={t('Schritt anhängen')}>＋</button>
       {:else}
-        <button class="node {nd.tone}" class:sel={same(sel, nd.sel)} class:dim={nd.dim} style="left: {nd.x}px; top: {nd.y}px; width: {W}px; height: {H}px" onpointerdown={(e) => downNode(e, nd)}>
+        <button class="node {nd.tone}" class:sel={same(sel, nd.sel)} class:dim={nd.dim} style="left: {nd.x}px; top: {nd.y}px; width: {W}px; height: {H}px" onpointerdown={(e) => downNode(e, nd)} onclick={(e) => keyOpen(e, nd)}>
           <span class="kind">{nd.icon} {nd.kind}</span>
           <span class="label">{nd.label}</span>
           {#if nd.mark}<span class="mark {nd.mark}">{nd.mark === 'ok' ? '✓' : '✕'}</span>{/if}

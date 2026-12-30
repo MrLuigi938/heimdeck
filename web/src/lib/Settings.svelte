@@ -16,7 +16,7 @@
     !sec ? t('bei jedem Öffnen') : sec < 3600 ? t('alle {n} Min.', { n: sec / 60 }) : sec === 3600 ? t('stündlich') : t('täglich');
   import { importFile } from './importFile.js';
   import { browserNotify, setBrowserNotify, notifySupported } from './browserNotify.svelte.js';
-  import { ACTIONS, keymap, usableKey, keyLabel } from './shortcuts.js';
+  import { ACTIONS, keymap, usableKey, keyLabel, isModifier } from './shortcuts.js';
   import { THEMES, SEASONS } from './themes.js';
   import Users from './Users.svelte';
   import AiSettings from './AiSettings.svelte';
@@ -148,6 +148,7 @@
     if (!recording) return;
     e.preventDefault();
     e.stopPropagation();
+    if (isModifier(e.key)) return;
     const id = recording;
     recording = '';
     if (e.key === 'Escape') return;
@@ -209,12 +210,14 @@
     saveSetting({ pageWidthBoards: v });
   }
   async function saveSetting(change) {
+    const before = Object.fromEntries(Object.keys(change).map((k) => [k, s[k]]));
     Object.assign(s, change);
     try {
       await put('/settings', change);
       flash();
       onSaved({ keepOpen: true });
     } catch (err) {
+      Object.assign(s, before); // the switch shows what is saved
       toast(err.message, 'bad');
     }
   }
@@ -508,7 +511,13 @@
   }
 
   async function exportBackup() {
-    const data = await get('/export');
+    let data;
+    try {
+      data = await get('/export');
+    } catch (err) {
+      toast(err.message, 'bad');
+      return;
+    }
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -524,16 +533,26 @@
     e.target.value = '';
   }
 
+  // A workflow being edited is asked about before the window takes it along.
+  let rulesView = $state();
+  async function close() {
+    if (!rulesView || (await rulesView.mayClose())) onClose();
+  }
+
   async function logout() {
-    await post('/logout');
-    location.reload();
+    try {
+      await post('/logout');
+      location.reload();
+    } catch (err) {
+      toast(err.message, 'bad'); // still signed in
+    }
   }
 </script>
 
 <!-- Capture phase: a key being recorded never reaches the dialog's own Esc handling. -->
 <svelte:window onkeydowncapture={recordKey} />
 
-<Modal title={t('Einstellungen')} {onClose} size="settings">
+<Modal title={t('Einstellungen')} onClose={close} size="settings">
   <div class="settings" class:list={!current}>
     <nav class="side" aria-label={t('Bereiche')}>
       <input class="find" type="search" bind:value={query} placeholder={t('Einstellung suchen …')} aria-label={t('Einstellung suchen …')} />
@@ -1104,14 +1123,14 @@
           <label class="check"><input type="checkbox" checked={s.automationsAdmins === 'true'} onchange={setFlag('automationsAdmins')} /> {t('Automationen nur für Admins')}</label>
           <span class="help">{t('Dann können nur Admins Workflows und Szenen anlegen und nutzen – auch über Telegram und Szenen-Kacheln. Workflows anderer Konten bleiben gespeichert, laufen aber nicht, bis du das wieder ausschaltest.')}</span>
         {/if}
-        <Rules active={current === 'auto'} {ai} />
+        <Rules active={current === 'auto'} {ai} bind:this={rulesView} />
       </section>
 
       <section hidden={current !== 'account'} bind:this={sectionEls.account}>
         <h3>{t('Zugang')} ({username}{admin ? ' · ' + t('Admin') : ''})</h3>
         <div class="grid2">
-          <input type="password" placeholder={t('Aktuelles Passwort')} bind:value={pw.current} autocomplete="current-password" />
-          <input type="password" placeholder={t('Neues Passwort')} bind:value={pw.new} autocomplete="new-password" />
+          <input type="password" aria-label={t('Aktuelles Passwort')} placeholder={t('Aktuelles Passwort')} bind:value={pw.current} autocomplete="current-password" />
+          <input type="password" aria-label={t('Neues Passwort')} placeholder={t('Neues Passwort')} bind:value={pw.new} autocomplete="new-password" />
         </div>
         <div class="row">
           <button onclick={logout}>{t('Abmelden')}</button>

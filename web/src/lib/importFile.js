@@ -7,7 +7,12 @@ import { t } from './i18n.svelte.js';
 export async function importFile(file, boardId) {
   if (!file) return false;
   try {
-    const data = JSON.parse(await file.text());
+    let data;
+    try {
+      data = JSON.parse(await file.text());
+    } catch {
+      throw new Error(t('Datei konnte nicht gelesen werden'));
+    }
     const res = await post('/import' + (boardId ? '?board=' + boardId : ''), data);
     if (res.source === 'heimdall') {
       toast(t('{n} Kachel(n) aus Heimdall übernommen, {m} davon mit Live-Daten', { n: res.tiles, m: res.integrations }));

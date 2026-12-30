@@ -47,11 +47,14 @@
       toast(e.message, 'bad');
     }
   }
-  async function setActions(s, on) {
+  // box: the switch goes back when it was not saved.
+  async function setActions(s, box) {
+    const on = box.checked;
     try {
       await put(`/boards/${s.boardId}/shares/${s.userId}`, { actions: on });
       load();
     } catch (e) {
+      box.checked = !on;
       toast(e.message, 'bad');
     }
   }
@@ -86,11 +89,13 @@
       toast(e.message, 'bad');
     }
   }
-  async function setGroupActions(s, on) {
+  async function setGroupActions(s, box) {
+    const on = box.checked;
     try {
       await put('/groups/shares', { groups: [s.groupId], user: s.userId, actions: on });
       load();
     } catch (e) {
+      box.checked = !on;
       toast(e.message, 'bad');
     }
   }
@@ -239,7 +244,7 @@
               <b>{s.username} · ▦ {s.groupName}</b>
               <span class="help">{s.accepted ? '✓ ' + t('angenommen') : '⏳ ' + t('wartet auf Zustimmung')}</span>
             </div>
-            <label class="check small-check"><input type="checkbox" checked={s.actions} onchange={(e) => setGroupActions(s, e.target.checked)} /> {t('darf Knöpfe benutzen')}</label>
+            <label class="check small-check"><input type="checkbox" checked={s.actions} onchange={(e) => setGroupActions(s, e.currentTarget)} /> {t('darf Knöpfe benutzen')}</label>
             <button class="small ghost" onclick={() => unshareGroup(s)} title={t('Freigabe beenden')} aria-label={t('Freigabe beenden')}>✕</button>
           </div>
         {/each}
@@ -250,7 +255,7 @@
               <b>{s.username}</b>
               <span class="help">{s.accepted ? '✓ ' + t('angenommen') : '⏳ ' + t('wartet auf Zustimmung')}</span>
             </div>
-            <label class="check small-check"><input type="checkbox" checked={s.actions} onchange={(e) => setActions(s, e.target.checked)} /> {t('darf Knöpfe benutzen')}</label>
+            <label class="check small-check"><input type="checkbox" checked={s.actions} onchange={(e) => setActions(s, e.currentTarget)} /> {t('darf Knöpfe benutzen')}</label>
             <button class="small ghost" onclick={() => unshare(s)} title={t('Freigabe beenden')} aria-label={t('Freigabe beenden')}>✕</button>
           </div>
         {/each}

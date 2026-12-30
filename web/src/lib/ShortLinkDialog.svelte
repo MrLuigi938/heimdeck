@@ -54,10 +54,10 @@
     errors = {};
     const body = { url: url.trim(), slug: slug.trim(), title: title.trim(), mode };
     if (mode !== 'direct' && theme !== '') body.themeId = Number(theme);
-    if (mode === 'countdown' && countdown !== '') body.countdown = Number(countdown);
+    if (mode === 'countdown' && countdown !== '' && countdown != null) body.countdown = Number(countdown);
     if (password) body.password = password;
     if (expires) body.expiresAt = expires;
-    if (maxClicks !== '') body.maxClicks = Number(maxClicks);
+    if (maxClicks !== '' && maxClicks != null) body.maxClicks = Number(maxClicks);
     busy = true;
     try {
       made = await post(`/tiles/${target}/shorten`, body);

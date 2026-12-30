@@ -148,6 +148,7 @@ function setReadableColors(root, accent) {
   if (acc) surfaces.push(mix(surfaces[surfaces.length - 1], acc, 0.3));
   for (const [name, value] of [['accent', acc], ['bad', read('--bad')], ['warn', read('--warn')], ['ok', read('--ok')]]) {
     if (!value) continue;
+    if (name === 'bad') root.style.setProperty('--on-bad', onColor('#' + value.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')));
     let color = value;
     for (let t = 0.1; t <= 1 && surfaces.some((s) => contrast(color, s) < 4.5); t += 0.1) color = mix(value, text, t);
     root.style.setProperty(`--${name}-text`, `rgb(${color.slice(0, 3).map(Math.round).join(' ')})`);

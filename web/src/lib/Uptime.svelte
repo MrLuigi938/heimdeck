@@ -29,8 +29,11 @@
   }
 
   async function load() {
+    const range = prefs.range;
     try {
-      data = await get('/uptime?range=' + prefs.range);
+      const res = await get('/uptime?range=' + range);
+      if (range !== prefs.range) return; // switched meanwhile
+      data = res;
       error = '';
     } catch (e) {
       error = e.message;

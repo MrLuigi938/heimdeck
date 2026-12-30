@@ -7,6 +7,11 @@
   let { src, view, fill = false, editMode = false, newTab = true } = $props();
 
   let scale = $derived((view?.zoom || 100) / 100);
+  // A page from Heimdeck's own address (a path behind the same proxy) would
+  // otherwise get out of the sandbox and could use Heimdeck as this person.
+  let ownOrigin = $derived.by(() => {
+    try { return new URL(src, location.href).origin === location.origin; } catch { return false; }
+  });
   // Reloading swaps the frame for a new one.
   let round = $state(0);
   $effect(() => {
@@ -28,7 +33,7 @@
     {#key round}
       <!-- No allow-top-navigation: the page can never lead Heimdeck itself away. -->
       <iframe {src} title={src} loading="lazy" referrerpolicy="no-referrer"
-        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
+        sandbox="allow-scripts {ownOrigin ? '' : 'allow-same-origin'} allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
         style:width={`${100 / scale}%`} style:height={`${100 / scale}%`} style:transform={scale !== 1 ? `scale(${scale})` : null}></iframe>
     {/key}
   </div>

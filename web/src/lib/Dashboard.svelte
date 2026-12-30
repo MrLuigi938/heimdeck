@@ -18,6 +18,7 @@
   import { t, locale } from './i18n.svelte.js';
   import { promptDialog } from './dialog.svelte.js';
   import Modal from './Modal.svelte';
+  import { focusTrap } from './focusTrap.js';
   import { ACTIONS, keymap, blocked, isBoardKey, keyLabel } from './shortcuts.js';
   import { applyTheme, activeSeason } from './themes.js';
   import { backgroundImages, pickBackground, backgroundTone } from './backgrounds.js';
@@ -34,7 +35,7 @@
   import BlockEditor from './BlockEditor.svelte';
   import { BLOCK_TYPES, HIDEABLE, CHART_SOURCES, blockOf, newBlockId, textRows } from './infoBlocks.js';
   import { confirmDialog } from './dialog.svelte.js';
-  import { tick } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
 
   let data = $state(null);
   let status = $state({});
@@ -292,15 +293,29 @@
     }
   }
   async function lock(g) {
-    await post(`/groups/${g.id}/lock`);
+    try {
+      await post(`/groups/${g.id}/lock`);
+    } catch (e) {
+      toast(e.message, 'bad'); // it is still open
+    }
     load();
   }
 
+  let loadError = $state('');
+  let retryTimer;
+  onDestroy(() => clearTimeout(retryTimer));
   async function load() {
     try {
       data = await get('/dashboard');
+      loadError = '';
     } catch (e) {
-      toast(e.message, 'bad');
+      if (data) toast(e.message, 'bad');
+      else {
+        // Nothing to show yet: say so and keep trying (a wall tablet has nobody to reload it).
+        loadError = e.message;
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(load, 5000);
+      }
     }
   }
 
@@ -570,7 +585,11 @@
   async function addGroup() {
     const name = await promptDialog(t('Name der neuen Gruppe'), { title: t('Neue Gruppe'), confirmLabel: t('Anlegen') });
     if (!name) return;
-    await post('/groups', { name, boardId: board?.id });
+    try {
+      await post('/groups', { name, boardId: board?.id });
+    } catch (e) {
+      toast(e.message, 'bad');
+    }
     load();
   }
   function moveGroup(i, dir) {
@@ -684,7 +703,12 @@
     const open = boardGroups.filter((g) => !g.locked);
     let gid = (open.find((g) => ['system', 'server'].includes(g.name.toLowerCase())) || open[0])?.id;
     if (!gid) {
-      gid = (await post('/groups', { name: 'System', boardId: board?.id })).id;
+      try {
+        gid = (await post('/groups', { name: 'System', boardId: board?.id })).id;
+      } catch (e) {
+        toast(e.message, 'bad');
+        return;
+      }
       await load();
     }
     discoverAfterSave = true;
@@ -901,6 +925,7 @@
     await tick();
     // Measure the page as it is shown, so the fixed rows while arranging cut nothing off.
     if (pageGrid) draft.layout[device] = pageGrid.fitted();
+    arrangedBefore = JSON.stringify(draft);
     arranging = true;
   }
   function changePositions(positions) {
@@ -950,7 +975,10 @@
       draft = null;
     }
   }
-  function cancelArrange() {
+  let arrangedBefore = '';
+  async function cancelArrange() {
+    if (JSON.stringify(draft) !== arrangedBefore &&
+      !(await confirmDialog(t('Die neue Anordnung ist noch nicht gespeichert.'), { title: t('Änderungen verwerfen?'), confirmLabel: t('Verwerfen'), danger: true }))) return;
     arranging = false;
     draft = null;
   }
@@ -1352,9 +1380,10 @@
     </button>
     {#if jumpSheet}
       <div class="backdrop jump-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && (jumpSheet = false)}>
-        <div class="jump-sheet" role="dialog" aria-modal="true" aria-label={t('Springen zu')}>
+        <div class="jump-sheet" role="dialog" aria-modal="true" aria-label={t('Springen zu')} tabindex="-1" use:focusTrap
+          onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); jumpSheet = false; } }}>
           <div class="sheet-head"><b>{t('Springen zu')}</b><button class="ghost small" onclick={() => (jumpSheet = false)}>{t('Schließen')}</button></div>
-          <button class="sheet-item" onclick={() => { jumpSheet = false; scrollTo({ top: 0, behavior: 'smooth' }); }}>↑ {t('Ganz nach oben')}</button>
+          <button class="sheet-item" onclick={() => { jumpSheet = false; scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}>↑ {t('Ganz nach oben')}</button>
           {#each jumpTargets as g (g.id)}
             <button class="sheet-item" class:on={activeGroup === g.id} onclick={() => jumpToGroup(g.id)}>
               <span>{g.name}</span><span class="muted">{t('{n} Kacheln', { n: g.count })}</span>
@@ -1406,9 +1435,17 @@
       <p class="help">{t('Ändern unter Einstellungen → Tastenkürzel. Kürzel wirken nicht, während du in ein Feld tippst.')}</p>
     </Modal>
   {/if}
+{:else if loadError}
+  <div class="no-data" role="alert">
+    <p class="bad">{t('Das Dashboard ließ sich nicht laden')}</p>
+    <p class="muted">{loadError}</p>
+    <button class="primary" onclick={load}>{t('Erneut versuchen')}</button>
+  </div>
 {/if}
 
 <style>
+  .no-data { min-height: 100dvh; display: grid; gap: 12px; place-content: center; justify-items: center; text-align: center; padding: 16px; }
+  .no-data p { margin: 0; }
   /* Its own layer above the seasonal effects, which run behind the tiles. */
   .page { max-width: 1400px; margin: 0 auto; padding: 28px 24px 80px; display: grid; gap: 28px; position: relative; z-index: 1; }
   .page.width-wide { max-width: 1920px; }
@@ -1459,7 +1496,7 @@
     background: var(--bad); border-color: var(--bad); color: #fff; box-shadow: var(--shadow); animation: bubble .25s ease-out;
   }
   @keyframes bubble { from { opacity: 0; transform: translateY(-6px); } }
-  .logout.armed { width: auto; padding: 0 10px; background: var(--bad); color: #fff; }
+  .logout.armed { width: auto; padding: 0 10px; background: var(--bad); color: var(--on-bad, #fff); }
   .logout-ask { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
   .logout-check { display: none; font-weight: 700; }
   .hidden-hint { justify-self: center; background: transparent; border: 1px dashed var(--border-strong); color: var(--muted); font-size: 13px; padding: 6px 14px; border-radius: 999px; }
@@ -1542,7 +1579,7 @@
   /* Phone button and sheet; hidden on larger screens. */
   .jump-fab { display: none; }
   .jump-backdrop { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, .5); display: flex; align-items: flex-end; }
-  .jump-sheet { width: 100%; max-height: 70vh; overflow-y: auto; background: var(--surface-solid); border-radius: 18px 18px 0 0; border-top: 1px solid var(--border-strong); padding: 12px 12px calc(14px + env(safe-area-inset-bottom)); display: grid; gap: 2px; animation: sheet .2s ease-out; }
+  .jump-sheet { outline: none; width: 100%; max-height: 70vh; overflow-y: auto; background: var(--surface-solid); border-radius: 18px 18px 0 0; border-top: 1px solid var(--border-strong); padding: 12px 12px calc(14px + env(safe-area-inset-bottom)); display: grid; gap: 2px; animation: sheet .2s ease-out; }
   @keyframes sheet { from { transform: translateY(40%); opacity: 0; } }
   .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 6px 8px; }
   .sheet-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 0; background: none; text-align: left; padding: 12px 10px; border-radius: var(--r-sm); font-size: 15px; }

@@ -30,16 +30,22 @@ export function keymap(settings) {
 // Digits 1–9 always open the dashboard with that number.
 export const isBoardKey = (key) => /^[1-9]$/.test(key);
 
+// Held down on the way to a character (Shift+7 = /), no key of their own.
+export const isModifier = (key) => ['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'Dead'].includes(key);
+
 export function usableKey(key) {
   return key.length === 1 && !RESERVED.has(key) && !isBoardKey(key);
 }
 
 // Shortcuts never fire while typing or while a dialog is open.
 export function blocked(e) {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return true;
+  // AltGr (Windows reports it as Ctrl+Alt) belongs to the character: [ and ] on a German keyboard.
+  const altGr = e.getModifierState?.('AltGraph');
+  if (((e.ctrlKey || e.metaKey || e.altKey) && !altGr) || e.defaultPrevented) return true;
   const el = document.activeElement;
+  if (el?.closest?.('.chat')) return true;
   if (el?.matches?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return true;
-  return !!document.querySelector('.backdrop');
+  return !!document.querySelector('.backdrop, .tour, .welcome, .chat-backdrop:not(.side), .chat-backdrop.narrow');
 }
 
 export const keyLabel = (key) => (key ? key.toUpperCase() : '–');

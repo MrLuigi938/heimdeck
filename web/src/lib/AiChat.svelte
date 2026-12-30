@@ -10,6 +10,8 @@
   import { toast } from './toast.svelte.js';
   import { renderMarkdown } from './markdown.js';
   import { confirmDialog } from './dialog.svelte.js';
+  import { focusTrap } from './focusTrap.js';
+  import { onDestroy, onMount } from 'svelte';
 
   // ai: {label, local, web, dashboard}; start: a first question (from the search) with
   // the hits that were shown, sent right away.
@@ -58,10 +60,12 @@
       return [];
     }
   }
-  function keep() {
-    if (current) {
-      current.at = Date.now();
-      current.title = (current.messages.find((m) => m.role === 'user')?.shown || current.messages[0]?.files?.[0] || t('Neuer Chat')).slice(0, 60);
+  // chat: the one that was just written in (it may not be the open one any more).
+  let storageFull = false;
+  function keep(chat = null) {
+    if (chat) {
+      chat.at = Date.now();
+      chat.title = (chat.messages.find((m) => m.role === 'user')?.shown || chat.messages[0]?.files?.[0] || t('Neuer Chat')).slice(0, 60);
     }
     chats.sort((a, b) => b.at - a.at);
     if (chats.length > MAX_CHATS) chats.length = MAX_CHATS;
@@ -69,7 +73,9 @@
       // Pictures are not kept – they would fill the storage.
       localStorage.setItem(KEY, JSON.stringify(chats.map((c) => ({ ...c, messages: c.messages.map((m) => ({ ...m, images: [], actions: undefined })) }))));
     } catch {
-      /* private mode or full */
+      // private window or full: said once, not after every answer
+      if (!storageFull) toast(t('Dieser Chat ließ sich im Browser nicht speichern – der Speicher ist voll oder gesperrt.'), 'bad');
+      storageFull = true;
     }
   }
   function openChat(id) {
@@ -80,7 +86,10 @@
     scroll();
     input?.focus();
   }
-  function removeChat(id) {
+  async function removeChat(id) {
+    const title = chats.find((c) => c.id === id)?.title || t('Neuer Chat');
+    if (!(await confirmDialog(t('Den Chat „{name}“ löschen?', { name: title }), { danger: true, confirmLabel: t('Löschen') }))) return;
+    if (currentId === id) stop();
     const i = chats.findIndex((c) => c.id === id);
     if (i >= 0) chats.splice(i, 1);
     if (currentId === id) currentId = '';
@@ -103,7 +112,9 @@
 
   const scroll = () => queueMicrotask(() => list?.scrollTo({ top: list.scrollHeight }));
 
-  $effect(() => {
+  // Once, when the chat opens – not an effect: send() reads and changes the
+  // same state, so an effect would ask the same question again and again.
+  onMount(() => {
     input?.focus();
     if (start?.question) {
       hits = start.hits || [];
@@ -111,6 +122,8 @@
       send();
     }
   });
+
+  onDestroy(() => stop()); // an answer nobody sees any more need not go on
 
   const TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|xml|ya?ml|ini|conf|cfg|toml|log|html?|css|js|ts|py|go|sh|bat|ps1|sql|env|properties|srt|vtt)$/i;
   const MAX_TEXT = 200_000;
@@ -224,6 +237,7 @@
       chats.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: '', at: Date.now(), messages: [] });
       currentId = chats[0].id;
     }
+    const chat = current;
     let body = q;
     for (const f of files.filter((f) => f.kind === 'text')) body += `\n\n---\n${t('Datei')} „${f.name}“:\n\`\`\`\n${f.text}\n\`\`\``;
     messages.push({
@@ -286,7 +300,7 @@
       msg.error = err.name === 'AbortError' ? t('Abgebrochen') : err.message;
     } finally {
       busy = false;
-      keep();
+      if (chats.includes(chat)) keep(chat);
       input?.focus();
     }
   }
@@ -358,9 +372,12 @@
     }
   }
   function onWindowKey(e) {
-    if (e.key === 'Escape') {
+    // Not the chat's: a confirmation or the settings above it.
+    if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('.backdrop')) {
       e.preventDefault();
-      busy ? stop() : onClose();
+      if (busy) stop();
+      else if (text.trim() && document.activeElement === input) input.blur(); // a second Esc closes
+      else onClose();
     }
   }
 </script>
@@ -379,7 +396,7 @@
 {/snippet}
 
 <div class="chat-backdrop {layout}" class:narrow role="presentation" onclick={(e) => e.target === e.currentTarget && layout !== 'side' && onClose()}>
-  <div class="chat card {layout}" class:narrow role="dialog" tabindex="-1" aria-modal={layout !== 'side'} aria-label={t('KI-Chat')} ondragover={(e) => e.preventDefault()} ondrop={onDrop}>
+  <div class="chat card {layout}" class:narrow role="dialog" tabindex="-1" aria-modal={layout !== 'side' || narrow} aria-label={t('KI-Chat')} use:focusTrap={layout !== 'side' || narrow} ondragover={(e) => e.preventDefault()} ondrop={onDrop}>
     {#if layout === 'window' && !narrow}
       <aside class="chats">
         <button class="small primary new" onclick={reset}>＋ {t('Neuer Chat')}</button>
@@ -516,12 +533,14 @@
   .ct { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
   .cw { font-size: 11.5px; }
   .del { opacity: 0; padding: 0 6px; font-size: 11px; }
-  .chat-item:hover .del, .chat-item.on .del { opacity: .7; }
+  .chat-item:hover .del, .chat-item.on .del, .del:focus-visible { opacity: .7; }
+  @media (hover: none) { .del { opacity: .7; min-width: 36px; min-height: 36px; } }
   .none { padding: 8px; }
   .hist { position: relative; }
   .hist-menu { position: absolute; right: 0; top: calc(100% + 6px); width: 280px; max-height: 60vh; overflow-y: auto; z-index: 5; padding: 6px; display: grid; gap: 2px; background: var(--surface-solid); }
   /* Sidebar: full height on the right, no dark backdrop – the dashboard moves aside and stays usable. */
-  .chat-backdrop.side:not(.narrow) { background: none; padding: 0; pointer-events: none; justify-content: flex-end; align-items: stretch; }
+  /* Beside the page (z-index 45), so the settings and editors (50) open above it. */
+  .chat-backdrop.side:not(.narrow) { z-index: 45; background: none; padding: 0; pointer-events: none; justify-content: flex-end; align-items: stretch; }
   .chat.side:not(.narrow) { pointer-events: auto; width: 440px; height: 100vh; border-radius: 0; border-top: 0; border-bottom: 0; border-right: 0; }
   :global(body.chat-docked) { padding-right: 440px; }
   header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); }

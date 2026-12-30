@@ -9,8 +9,8 @@ function open(opts) {
 }
 
 // Resolves to true/false.
-export function confirmDialog(message, { title = '', confirmLabel = '', danger = false } = {}) {
-  return open({ kind: 'confirm', title, message, confirmLabel, danger });
+export function confirmDialog(message, { title = '', confirmLabel = '', cancelLabel = '', danger = false } = {}) {
+  return open({ kind: 'confirm', title, message, confirmLabel, cancelLabel, danger });
 }
 
 // Resolves to the entered text, or null when cancelled.

@@ -173,7 +173,7 @@
 
   // Scrolls a block into view (a new one may land below what is on the screen).
   export function reveal(id) {
-    cells[id]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    cells[id]?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }
 
   // The positions after a block left the page (removed or hidden): the rest moves up.

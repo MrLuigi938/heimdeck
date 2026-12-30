@@ -20,7 +20,8 @@ export async function api(method, path, body) {
     res = await fetch('/api' + path, opts);
   } catch (err) {
     if (debug) console.error(`[Heimdeck] ${method} ${path} – keine Verbindung zum Server (${err.message})`);
-    throw err;
+    // The browser only says "Failed to fetch".
+    throw new Error(t('Keine Verbindung zu Heimdeck – bitte gleich noch einmal versuchen'), { cause: err });
   }
   if (debug) {
     const line = `[Heimdeck] ${method} ${path} → ${res.status} (${Math.round(performance.now() - start)} ms)`;

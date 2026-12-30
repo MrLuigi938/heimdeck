@@ -8,6 +8,7 @@
   import { toast } from './toast.svelte.js';
   import { t, i18n } from './i18n.svelte.js';
   import { confirmDialog } from './dialog.svelte.js';
+  import { tick } from 'svelte';
   import { blankWorkflow, blankTrigger, blankCond, editable, forSave, triggerText, triggerIcon, stepText, COOLDOWNS, cooldownName, DAYS, dayName } from './workflow.js';
   import WfTrigger from './WfTrigger.svelte';
   import WfCond from './WfCond.svelte';
@@ -155,6 +156,17 @@
     dry = null;
     live = null;
     loadTiles();
+    tick().then(() => (asOpened = snapshot())); // once drawn: select boxes fill in their first choice
+  }
+
+  // Changes are not thrown away without asking.
+  let asOpened = '';
+  const snapshot = () => JSON.stringify([$state.snapshot(editing), windowOn, aiText.trim()]);
+  export async function mayClose() {
+    return !editing || snapshot() === asOpened || confirmDialog(t('Der Workflow ist noch nicht gespeichert.'), { title: t('Änderungen verwerfen?'), confirmLabel: t('Verwerfen'), danger: true });
+  }
+  async function cancelEdit() {
+    if (await mayClose()) editing = null;
   }
 
   function body() {
@@ -181,8 +193,10 @@
     if (!aiText.trim()) return;
     aiBusy = true;
     aiProblem = '';
+    const mine = editing;
     try {
       const res = await post('/rules/draft', { text: aiText, current: editing.id ? body() : null });
+      if (editing !== mine) return; // closed, or another one opened meanwhile
       const keep = { id: editing.id, on: editing.on };
       editing = editable({ ...res.rule, ...keep });
       windowOn = !!(editing.only.from || editing.only.days?.length);
@@ -191,8 +205,9 @@
       toast(t('Entwurf übernommen – prüf ihn und speichere ihn dann.'));
     } catch (e) {
       toast(e.message, 'bad');
+    } finally {
+      aiBusy = false;
     }
-    aiBusy = false;
   }
 
   async function dryRun() {
@@ -207,11 +222,12 @@
     dryBusy = false;
   }
 
-  async function toggle(r) {
+  async function toggle(r, box) {
     try {
       await put(`/rules/${r.id}`, { ...$state.snapshot(r), on: !r.on });
       await load();
     } catch (e) {
+      box.checked = r.on;
       toast(e.message, 'bad');
     }
   }
@@ -231,9 +247,13 @@
     const c = $state.snapshot(r);
     edit({ ...c, id: '', name: (c.name + ' ' + t('(Kopie)')).slice(0, 80) });
   }
+  const callsOut = (steps) => (steps || []).some((s) => s.kind === 'http' || callsOut(s.then) || callsOut(s.else));
   async function share(r) {
+    const withAddresses = callsOut(r.steps) && (await confirmDialog(
+      t('Dieser Workflow ruft Adressen auf. Webhook-Adressen sind oft geheim: Wer sie kennt, kann sie benutzen. Sollen Adressen und Inhalte in der Datei stehen?'),
+      { title: t('Workflow teilen'), confirmLabel: t('Mit Adressen'), cancelLabel: t('Ohne Adressen') }));
     try {
-      const data = await get(`/rules/${r.id}/export`);
+      const data = await get(`/rules/${r.id}/export${withAddresses ? '?addresses=1' : ''}`);
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -358,7 +378,7 @@
     {#each rules as r (r.id)}
       <div class="rule" class:off={!r.on}>
         <label class="switch" title={r.on ? t('Ausschalten') : t('Einschalten')}>
-          <input type="checkbox" checked={r.on} onchange={() => toggle(r)} aria-label={t('Regel an')} />
+          <input type="checkbox" checked={r.on} onchange={(e) => toggle(r, e.currentTarget)} aria-label={t('Regel an')} />
         </label>
         <strong class="name">{r.name}{#if running[r.id]} <span class="badge">⏳ {t('läuft')}</span>{/if}</strong>
         <div class="body">
@@ -426,7 +446,7 @@
           <button class="small" onclick={() => setBig(false)} title={t('Verkleinern (Esc)')}>⤡ {t('Verkleinern')}</button>
         {:else}
           <button class="small ghost" onclick={() => setBig(true)} title={t('Auf die ganze Seite vergrößern')}>⤢ {t('Vollbild')}</button>
-          <button class="small ghost icon" onclick={() => (editing = null)} aria-label={t('Schließen ohne Speichern')} title={t('Schließen ohne Speichern')}>✕</button>
+          <button class="small ghost icon" onclick={cancelEdit} aria-label={t('Schließen ohne Speichern')} title={t('Schließen ohne Speichern')}>✕</button>
         {/if}
       </div>
 
@@ -484,7 +504,7 @@
       <div class="row end wrap" class:hide={big}>
         <button class="small" onclick={dryRun} disabled={dryBusy}>🧪 {t('Probelauf')}</button>
         <span class="grow"></span>
-        <button class="small" onclick={() => (editing = null)}>{t('Abbrechen')}</button>
+        <button class="small" onclick={cancelEdit}>{t('Abbrechen')}</button>
         <button class="small primary" onclick={save} disabled={saving}>{t('Speichern')}</button>
       </div>
     </div>

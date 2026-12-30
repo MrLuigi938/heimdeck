@@ -15,8 +15,9 @@
   let alerts = $derived(widget?.alerts || []);
   let items = $derived(widget?.items || []);
   let hiddenAlerts = $derived(compact && !expanded ? Math.max(0, alerts.length - 1) : 0);
-  let hiddenItems = $derived(compact && !expanded ? Math.max(0, items.length - MAX_ITEMS) : 0);
-  let foldable = $derived(compact && (alerts.length > 1 || items.length > MAX_ITEMS || alerts.some((a) => a.length > LONG_ALERT)));
+  // Pictures are a fixed row of four, never folded.
+  let hiddenItems = $derived(compact && !expanded && !widget?.thumbs ? Math.max(0, items.length - MAX_ITEMS) : 0);
+  let foldable = $derived(compact && (alerts.length > 1 || (items.length > MAX_ITEMS && !widget?.thumbs) || alerts.some((a) => a.length > LONG_ALERT)));
 
   async function run(a) {
     if (!onAction) return;

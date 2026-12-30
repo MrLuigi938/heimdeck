@@ -1,5 +1,6 @@
 <script>
   import { t } from './i18n.svelte.js';
+  import { focusTrap } from './focusTrap.js';
 
   // The short tour: one part of the page after the other is lit up with a
   // few words next to it. Parts carry data-tour="…"; a part the page does not
@@ -54,6 +55,7 @@
 
   function key(e) {
     if (e.key === 'Escape') onDone();
+    else if (e.key === 'Enter' && e.target.closest?.('button')) return; // the button does its own thing
     else if ((e.key === 'ArrowRight' || e.key === 'Enter') && i < steps.length - 1) { e.preventDefault(); i++; }
     else if (e.key === 'ArrowLeft' && i > 0) i--;
   }
@@ -61,7 +63,7 @@
 
 <svelte:window onkeydown={key} onresize={measure} onscroll={measure} />
 
-<div class="tour" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+<div class="tour" role="dialog" aria-modal="true" aria-labelledby="tour-title" use:focusTrap>
   {#if rect}
     <div class="spot" style:top="{rect.top}px" style:left="{rect.left}px" style:width="{rect.width}px" style:height="{rect.height}px"></div>
   {:else}
@@ -87,7 +89,7 @@
 </div>
 
 <style>
-  .tour { position: fixed; inset: 0; z-index: 60; }
+  .tour { position: fixed; inset: 0; z-index: 60; outline: none; }
   /* The lit part: a hole in the shade, made by a huge shadow around it. */
   .spot { position: fixed; border-radius: calc(var(--radius) + 6px); box-shadow: 0 0 0 200vmax rgb(0 0 0 / .55), 0 0 0 2px var(--accent) inset; pointer-events: none; transition: top .25s, left .25s, width .25s, height .25s; }
   .shade { position: fixed; inset: 0; background: rgb(0 0 0 / .55); }

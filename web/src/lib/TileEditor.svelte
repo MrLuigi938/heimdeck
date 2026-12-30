@@ -14,6 +14,7 @@
   import { platform } from './network.svelte.js';
   import { uploadImage } from './upload.js';
   import { t } from './i18n.svelte.js';
+  import { onMount, tick } from 'svelte';
   import { confirmDialog } from './dialog.svelte.js';
 
   let { tile, groups, integrations, onClose, onSaved } = $props();
@@ -36,6 +37,16 @@
   let testing = $state(false);
   let test = $state(null);
   let saving = $state(false);
+
+  // Changes are not thrown away without asking (picking a kind of tile is none).
+  const snapshot = () => JSON.stringify([$state.snapshot(form), $state.snapshot(secrets)]);
+  // Taken once the form is drawn: its select boxes fill in their first choice.
+  let asOpened = '';
+  const opened = () => tick().then(() => (asOpened = snapshot()));
+  onMount(opened);
+  async function close() {
+    if (snapshot() === asOpened || (await confirmDialog(t('Die Kachel ist noch nicht gespeichert.'), { title: t('Änderungen verwerfen?'), confirmLabel: t('Verwerfen'), danger: true }))) onClose();
+  }
 
   let def = $derived(integrations.find((d) => d.id === (form.integration || 'link')));
   let app = $derived(APPS[form.integration]);
@@ -93,6 +104,7 @@
     if (!form.icon || integrations.some((x) => x.icon === form.icon)) form.icon = d.icon;
     test = null;
     step = 'form';
+    if (!form.url && !Object.keys(secrets).length) opened();
   }
 
   function payload() {
@@ -206,6 +218,7 @@
     }
     picking = key;
     pickQuery = '';
+    choices = null; // not the list of the field before
     loadChoices();
   }
 
@@ -267,7 +280,7 @@
   }
 </script>
 
-<Modal title={form.id ? t('{name} bearbeiten', { name: form.name }) : t('Kachel hinzufügen')} {onClose} wide={step === 'pick'}>
+<Modal title={form.id ? t('{name} bearbeiten', { name: form.name }) : t('Kachel hinzufügen')} onClose={close} wide={step === 'pick'}>
   {#if step === 'pick'}
     <!-- svelte-ignore a11y_autofocus -->
     <input placeholder={t('Dienst suchen … (z. B. Radarr)')} bind:value={filter} autofocus />

@@ -21,13 +21,17 @@
   // An invitation link: /?invite=<token>
   const invite = new URLSearchParams(location.search).get('invite') || '';
 
+  let retry;
   async function load() {
+    clearTimeout(retry);
     try {
       state = await get('/state');
       // The saved setting wins over the browser language.
       if (state.language) setLang(state.language);
     } catch (e) {
       state = { error: e.message };
+      // Started before the server (a wall tablet after a power cut): it goes on by itself.
+      retry = setTimeout(load, 5000);
     }
   }
 
@@ -38,7 +42,13 @@
 {#if !state}
   <div class="center muted">{t('Lade …')}</div>
 {:else if state.error}
-  <div class="center bad">{t('Server nicht erreichbar')}: {state.error}</div>
+  <div class="center" role="alert">
+    <div class="gone">
+      <p class="bad">{t('Server nicht erreichbar')}</p>
+      <p class="muted">{state.error}</p>
+      <button class="primary" onclick={load}>{t('Erneut versuchen')}</button>
+    </div>
+  </div>
 {:else if state.setup || !state.authenticated}
   <Login setup={state.setup} invite={state.setup ? '' : invite} sso={state.sso || ''} ssoOnly={!!state.ssoOnly} onDone={load} />
 {:else}
@@ -49,4 +59,6 @@
 
 <style>
   .center { min-height: 100vh; display: grid; place-items: center; }
+  .gone { display: grid; gap: 12px; justify-items: center; text-align: center; padding: 16px; }
+  .gone p { margin: 0; }
 </style>

@@ -22,7 +22,7 @@ export const BLOCK_TYPES = {
 };
 
 // Kachel-Arten, die Diagramme liefern (Quelle für den Diagramm-Block).
-export const CHART_SOURCES = ['hivornet', 'proxmox', 'speedtest', 'datasource'];
+export const CHART_SOURCES = ['hivornet', 'proxmox', 'speedtest', 'datasource', 'hopsling', 'smartmeter'];
 
 // align '': as the kind of block does it (clock and countdown centred, text and lists left).
 // phone: also shown on phones (above the groups).

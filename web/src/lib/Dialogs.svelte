@@ -6,8 +6,9 @@
   function submit(e, d) {
     e.preventDefault();
     if (d.kind === 'prompt') {
-      if (!d.value.trim()) return;
-      close(d, d.value.trim());
+      const value = d.secret ? d.value : d.value.trim(); // a password may begin or end with a space
+      if (!value) return;
+      close(d, value);
     } else {
       close(d, true);
     }
@@ -26,7 +27,7 @@
     </form>
     {#snippet footer()}
       <span class="spacer"></span>
-      <button onclick={() => cancel(d)}>{t('Abbrechen')}</button>
+      <button onclick={() => cancel(d)}>{d.cancelLabel || t('Abbrechen')}</button>
       <!-- svelte-ignore a11y_autofocus -->
       <button class={d.danger ? 'danger-fill' : 'primary'} type="submit" form="dialog-{d.id}" autofocus={d.kind === 'confirm'}>
         {d.confirmLabel || (d.kind === 'prompt' ? t('OK') : d.danger ? t('Löschen') : t('OK'))}
@@ -38,5 +39,5 @@
 <style>
   .form { display: grid; gap: 12px; }
   p { margin: 0; line-height: 1.5; }
-  .danger-fill { background: var(--bad); border-color: var(--bad); color: #fff; }
+  .danger-fill { background: var(--bad); border-color: var(--bad); color: var(--on-bad, #fff); }
 </style>

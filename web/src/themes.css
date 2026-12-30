@@ -615,7 +615,7 @@
 :root[data-skin] button.swatch.active { border-color: var(--text); }
 
 /* The update hint keeps its red in every theme. */
-:root[data-skin] button.update-bubble { background: var(--bad); border-color: var(--bad); color: #fff; border-radius: 999px; text-transform: none; letter-spacing: normal; text-shadow: none; filter: none; }
+:root[data-skin] button.update-bubble { background: var(--bad); border-color: var(--bad); color: var(--on-bad, #fff); border-radius: 999px; text-transform: none; letter-spacing: normal; text-shadow: none; filter: none; }
 
 /* Theme cards in the settings are cards, not buttons in the theme's style
    (round pills in Flüssigglas, gradients in Luna 2001 …). */

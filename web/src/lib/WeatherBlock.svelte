@@ -180,16 +180,17 @@
   .range { position: relative; height: 5px; border-radius: 3px; background: color-mix(in srgb, currentColor 13%, transparent); }
   .range i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #5ec4ff, #ffd166 60%, #ff9150); min-width: 6px; }
 
-  /* mood: the sky as background, light text on it in every theme */
+  /* mood: the sky as background, light text on it in every theme – every sky is
+     dark enough for it (4.5:1) */
   .wx.mood { color: #f5f7fb; border-radius: inherit; text-shadow: 0 1px 2px rgb(0 0 0 / .25); }
   .wx.mood::before { content: ''; position: absolute; inset: 0; background: var(--sky); z-index: 0; }
   .wx.mood > :not(.fx) { position: relative; z-index: 1; }
-  [data-mood='clear-day'] { --sky: linear-gradient(165deg, #3d8bfd 0%, #62a8ff 55%, #9cc9ff 100%); }
-  [data-mood='partly-day'] { --sky: linear-gradient(165deg, #4b84d6 0%, #79a6dd 60%, #a9c2df 100%); }
-  [data-mood='cloudy-day'], [data-mood='fog-day'] { --sky: linear-gradient(170deg, #6f7f95 0%, #8e9aab 60%, #a9b2bf 100%); }
-  [data-mood='drizzle-day'], [data-mood='rain-day'] { --sky: linear-gradient(175deg, #4d5d74 0%, #627089 55%, #7b879a 100%); }
+  [data-mood='clear-day'] { --sky: linear-gradient(165deg, #1b5fce 0%, #2468d0 55%, #2d6dd0 100%); }
+  [data-mood='partly-day'] { --sky: linear-gradient(165deg, #35609f 0%, #44699f 60%, #54709a 100%); }
+  [data-mood='cloudy-day'], [data-mood='fog-day'] { --sky: linear-gradient(170deg, #4c5a6e 0%, #59677b 60%, #657287 100%); }
+  [data-mood='drizzle-day'], [data-mood='rain-day'] { --sky: linear-gradient(175deg, #424f64 0%, #4f5c72 55%, #5f6b7f 100%); }
   [data-mood='heavy-day'], [data-mood='storm-day'] { --sky: linear-gradient(175deg, #2e3747 0%, #434e62 60%, #586378 100%); }
-  [data-mood='snow-day'] { --sky: linear-gradient(170deg, #8aa0bb 0%, #a9bad0 60%, #cad6e4 100%); }
+  [data-mood='snow-day'] { --sky: linear-gradient(170deg, #4f6480 0%, #576b84 60%, #5f738b 100%); }
   [data-mood$='-night'] { --sky: linear-gradient(170deg, #0d1426 0%, #18223b 55%, #26314f 100%); }
   [data-mood='clear-night'] { --sky: radial-gradient(1px 1px at 20% 30%, #fff8 50%, transparent), radial-gradient(1px 1px at 70% 20%, #fff8 50%, transparent), radial-gradient(1.5px 1.5px at 45% 12%, #fffa 50%, transparent), radial-gradient(1px 1px at 85% 45%, #fff6 50%, transparent), linear-gradient(170deg, #0a1022 0%, #141c35 60%, #1f2947 100%); }
   [data-mood='rain-night'], [data-mood='heavy-night'], [data-mood='storm-night'], [data-mood='drizzle-night'] { --sky: linear-gradient(175deg, #0f141e 0%, #1b2230 60%, #283041 100%); }

@@ -41,9 +41,9 @@
       const time = now.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', timeZone: opt.tz });
       const there = new Date(now.toLocaleString('en-US', { timeZone: opt.tz }));
       const here = new Date(now.toLocaleString('en-US'));
-      const diff = Math.round((there - here) / 36e5 * 2) / 2;
+      const diff = Math.round((there - here) / 36e5 * 4) / 4;
       const name = opt.tzName || opt.tz.split('/').pop().replace(/_/g, ' ');
-      return { name, time, diff: diff === 0 ? '' : (diff > 0 ? '+' : '−') + String(Math.abs(diff)).replace('.', ',') + ' h' };
+      return { name, time, diff: diff === 0 ? '' : (diff > 0 ? '+' : '−') + Math.abs(diff).toLocaleString(locale()) + ' h' };
     } catch {
       return null;
     }

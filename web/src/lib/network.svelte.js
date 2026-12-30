@@ -37,7 +37,7 @@ export function isPrivateHost(host) {
     const [a, b] = [+v4[1], +v4[2]];
     return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
   }
-  return host === '::1' || /^f[cd]/.test(host) || host.startsWith('fe80');
+  return host === '::1' || /^(f[cd][0-9a-f]{2}|fe80):/.test(host);
 }
 
 export function detectLocal(localHosts) {

@@ -161,8 +161,8 @@
     <form class="add" onsubmit={create}>
       <div class="grid3">
         <!-- svelte-ignore a11y_autofocus -->
-        <input bind:value={form.username} placeholder={t('Benutzername')} autocomplete="off" required autofocus />
-        <input type="password" bind:value={form.password} placeholder={t('Passwort (min. 8 Zeichen)')} autocomplete="new-password" minlength="8" required />
+        <input bind:value={form.username} aria-label={t('Benutzername')} placeholder={t('Benutzername')} autocomplete="off" required autofocus />
+        <input type="password" bind:value={form.password} aria-label={t('Passwort (min. 8 Zeichen)')} placeholder={t('Passwort (min. 8 Zeichen)')} autocomplete="new-password" minlength="8" required />
         <select bind:value={form.role} aria-label={t('Rolle')}>
           <option value="user">{t('Benutzer')}</option>
           <option value="admin">{t('Admin')}</option>

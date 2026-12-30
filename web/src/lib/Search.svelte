@@ -129,6 +129,7 @@
   function onInput() {
     open = true;
     clearTimeout(timer);
+    seq++; // an answer still under way is for the old text
     const term = parsed.term;
     if (term.length < 2 || !hasSearchServices) {
       results = [];

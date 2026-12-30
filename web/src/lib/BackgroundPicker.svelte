@@ -60,9 +60,12 @@
     albums = null;
     album = '';
     if (!albumTile) return;
+    const tile = albumTile;
     try {
-      albums = await get(`/tiles/${albumTile}/albums`);
+      const list = await get(`/tiles/${tile}/albums`);
+      if (tile === albumTile) albums = list; // not of the tile chosen before
     } catch (err) {
+      if (tile !== albumTile) return;
       toast(err.message, 'bad');
       albums = [];
     }

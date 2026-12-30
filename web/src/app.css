@@ -156,3 +156,12 @@ label.field > span { font-weight: 500; }
 @media (max-width: 640px) {
   html, body { font-size: 14px; }
 }
+
+/* Less movement when the system asks for it. The loading circle keeps turning
+   (slowly, see Camera.svelte); backgrounds and seasons look after themselves. */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.spin), *::before, *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important;
+  }
+}

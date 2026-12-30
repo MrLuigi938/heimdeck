@@ -1,5 +1,6 @@
 <script>
   import { t } from './i18n.svelte.js';
+  import { focusTrap } from './focusTrap.js';
   import { BUILTIN_BACKGROUNDS, builtinUrl, parseBackgrounds } from './backgrounds.js';
 
   // The welcome after the first sign-in: what Heimdeck is, a background to
@@ -29,7 +30,7 @@
 
 <svelte:window onkeydown={key} />
 
-<div class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+<div class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title" use:focusTrap>
   <div class="card box">
     <div class="dots" aria-label={t('Schritt {n} von {m}', { n: step + 1, m: STEPS })}>
       {#each { length: STEPS }, i (i)}<span class:on={i === step} class:done={i < step}></span>{/each}
@@ -99,7 +100,7 @@
 </div>
 
 <style>
-  .welcome { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--bg, #000) 35%, transparent); backdrop-filter: blur(3px); overflow-y: auto; }
+  .welcome { position: fixed; inset: 0; z-index: 60; outline: none; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--bg, #000) 35%, transparent); backdrop-filter: blur(3px); overflow-y: auto; }
   .box { width: min(640px, 100%); padding: 22px 26px 20px; display: grid; gap: 16px; background: var(--surface-solid); }
   .dots { display: flex; align-items: center; gap: 6px; }
   .dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); transition: width .2s; }
