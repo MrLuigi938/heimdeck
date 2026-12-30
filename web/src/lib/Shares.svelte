@@ -1,4 +1,5 @@
 <script>
+  import SetGroup from './SetGroup.svelte';
   import BoardIcon from './BoardIcon.svelte';
   import Sym from './Sym.svelte';
   // Sharing dashboards: offer your own to other accounts (they have to accept;
@@ -155,8 +156,8 @@
 
 {#if failed && !loaded}<LoadError message={failed} onRetry={load} />{/if}
 {#if loaded}
-  {#if incoming.length}
-    <h3>{t('Mit dir geteilt')}</h3>
+  {#if incoming.length || groupsIn.length}
+  <SetGroup title={t('Mit dir geteilt')}>
     {#each incoming as s (s.boardId)}
       <div class="share in" class:pending={!s.accepted}>
         <span class="b-icon" aria-hidden="true"><BoardIcon icon={s.boardIcon} /></span>
@@ -166,19 +167,15 @@
         </div>
         <div class="acts">
           {#if s.accepted}
-            <button class="small" onclick={() => { onSwitchBoard(s.boardId); onClose(); }}>{t('Öffnen')}</button>
-            <button class="small" onclick={() => leave(s)}>{t('Entfernen')}</button>
+            <button onclick={() => { onSwitchBoard(s.boardId); onClose(); }}>{t('Öffnen')}</button>
+            <button onclick={() => leave(s)}>{t('Entfernen')}</button>
           {:else}
-            <button class="small primary" onclick={() => accept(s)}>{t('Annehmen')}</button>
-            <button class="small" onclick={() => leave(s)}>{t('Ablehnen')}</button>
+            <button class="primary" onclick={() => accept(s)}>{t('Annehmen')}</button>
+            <button onclick={() => leave(s)}>{t('Ablehnen')}</button>
           {/if}
         </div>
       </div>
     {/each}
-  {/if}
-
-  {#if groupsIn.length}
-    {#if !incoming.length}<h3>{t('Mit dir geteilt')}</h3>{/if}
     {#each groupsIn as s (s.groupId)}
       <div class="share in" class:pending={!s.accepted}>
         <span class="b-icon" aria-hidden="true"><Sym n="menschen" /></span>
@@ -188,34 +185,34 @@
         </div>
         <div class="acts">
           {#if s.accepted}
-            <button class="small" onclick={() => { onSwitchBoard(-s.ownerId); onClose(); }}>{t('Öffnen')}</button>
-            <button class="small" onclick={() => unshareGroup(s, false)}>{t('Entfernen')}</button>
+            <button onclick={() => { onSwitchBoard(-s.ownerId); onClose(); }}>{t('Öffnen')}</button>
+            <button onclick={() => unshareGroup(s, false)}>{t('Entfernen')}</button>
           {:else}
-            <button class="small primary" onclick={() => acceptGroup(s)}>{t('Annehmen')}</button>
-            <button class="small" onclick={() => unshareGroup(s, false)}>{t('Ablehnen')}</button>
+            <button class="primary" onclick={() => acceptGroup(s)}>{t('Annehmen')}</button>
+            <button onclick={() => unshareGroup(s, false)}>{t('Ablehnen')}</button>
           {/if}
         </div>
       </div>
     {/each}
+  </SetGroup>
   {/if}
 
-  <h3>{t('Teilen')}</h3>
+  <SetGroup title={t('Teilen')} note={people.length ? t('Geteilte Dashboards erscheinen bei der anderen Person erst, wenn sie zustimmt. Sie kann nichts verändern – Knöpfe wie Schalten oder Pausieren nur, wenn du sie erlaubst. Ausfall-Meldungen bekommst nur du.') : ''}>
   {#if !people.length}
-    <p class="help">{t('Noch niemand zum Teilen da. Ein Admin kann unter „Benutzerverwaltung“ weitere Personen einladen.')}</p>
+    <p class="nobody">{t('Noch niemand zum Teilen da. Ein Admin kann unter „Benutzer“ weitere Personen einladen.')}</p>
   {:else}
-    <p class="help">{t('Geteilte Dashboards erscheinen bei der anderen Person erst, wenn sie zustimmt. Sie kann nichts verändern – Knöpfe wie Schalten oder Pausieren nur, wenn du sie erlaubst. Ausfall-Meldungen bekommst nur du.')}</p>
     {#each boards as b (b.id)}
-      <div class="board">
+      <div class="board" data-set={t(b.name)}>
         <div class="b-head">
           <span class="b-icon" aria-hidden="true"><BoardIcon icon={b.icon} /></span>
           <b>{t(b.name)}</b>
           <span class="spacer"></span>
           {#if groupsOf(b).length}
-            <button class="small" class:on={groupPick.board === b.id} onclick={() => openGroupPick(b)} aria-expanded={groupPick.board === b.id}><Sym n="kacheln" /> {t('Gruppen teilen …')}</button>
+            <button class:on={groupPick.board === b.id} onclick={() => openGroupPick(b)} aria-expanded={groupPick.board === b.id}><Sym n="kacheln" /> {t('Gruppen teilen …')}</button>
           {/if}
           {#if notYet(b).length}
             <div class="pick">
-              <button class="small" onclick={() => (picking = picking === b.id ? 0 : b.id)} aria-expanded={picking === b.id}><Sym n="menschen" /> {t('Teilen mit …')}</button>
+              <button onclick={() => (picking = picking === b.id ? 0 : b.id)} aria-expanded={picking === b.id}><Sym n="menschen" /> {t('Teilen mit …')}</button>
               {#if picking === b.id}
                 <div class="menu card" role="menu">
                   {#each notYet(b) as p (p.id)}
@@ -240,7 +237,7 @@
               </select>
               <label class="check small-check"><input type="checkbox" bind:checked={groupPick.actions} /> {t('darf Knöpfe benutzen')}</label>
               <span class="spacer"></span>
-              <button class="small primary" disabled={!groupPick.groups.length} onclick={shareGroups}>{groupPick.groups.length ? t('{n} Gruppen teilen', { n: groupPick.groups.length }) : t('Gruppen wählen')}</button>
+              <button class="primary" disabled={!groupPick.groups.length} onclick={shareGroups}>{groupPick.groups.length ? t('{n} Gruppen teilen', { n: groupPick.groups.length }) : t('Gruppen wählen')}</button>
             </div>
           </div>
         {/if}
@@ -252,7 +249,7 @@
               <span class="help"><Sym n={s.accepted ? 'haken' : 'sanduhr'} /> {s.accepted ? t('angenommen') : t('wartet auf Zustimmung')}</span>
             </div>
             <label class="check small-check"><input type="checkbox" checked={s.actions} onchange={(e) => setGroupActions(s, e.currentTarget)} /> {t('darf Knöpfe benutzen')}</label>
-            <button class="small ghost" onclick={() => unshareGroup(s)} title={t('Freigabe beenden')} aria-label={t('Freigabe beenden')}><Sym n="kreuz" /></button>
+            <button class="ghost icon" onclick={() => unshareGroup(s)} title={t('Freigabe beenden')} aria-label={t('Freigabe beenden')}><Sym n="kreuz" /></button>
           </div>
         {/each}
         {#each sharesOf(b) as s (s.userId)}
@@ -263,16 +260,18 @@
               <span class="help"><Sym n={s.accepted ? 'haken' : 'sanduhr'} /> {s.accepted ? t('angenommen') : t('wartet auf Zustimmung')}</span>
             </div>
             <label class="check small-check"><input type="checkbox" checked={s.actions} onchange={(e) => setActions(s, e.currentTarget)} /> {t('darf Knöpfe benutzen')}</label>
-            <button class="small ghost" onclick={() => unshare(s)} title={t('Freigabe beenden')} aria-label={t('Freigabe beenden')}><Sym n="kreuz" /></button>
+            <button class="ghost icon" onclick={() => unshare(s)} title={t('Freigabe beenden')} aria-label={t('Freigabe beenden')}><Sym n="kreuz" /></button>
           </div>
         {/each}
       </div>
     {/each}
   {/if}
+  </SetGroup>
 {/if}
 
 <style>
-  .board { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); }
+  .board { display: grid; gap: 10px; padding: 10px 16px; }
+  .nobody { margin: 0; padding: 14px 16px; font-size: 13px; color: var(--muted); }
   .b-head { display: flex; align-items: center; gap: 8px; }
   .b-head { flex-wrap: wrap; }
   .group-pick { display: grid; gap: 8px; padding: 10px; border-radius: var(--r-sm); background: var(--surface-2); }
@@ -281,15 +280,14 @@
   .group-pick select { width: auto; }
   .on { border-color: var(--accent); color: var(--accent-text); }
   .b-icon { width: 22px; text-align: center; }
-  .share { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 6px 4px 0; }
-  .share.in { grid-template-columns: 30px minmax(0, 1fr) auto; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
-  .share.in.pending { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+  .share { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; }
+  .share.in { grid-template-columns: 30px minmax(0, 1fr) auto; padding: 10px 16px; }
+  .share.in.pending { background: color-mix(in srgb, var(--accent) 10%, transparent); }
   .avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent-text); }
   .what { display: grid; min-width: 0; }
   .what b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .what .help { font-size: 12.5px; }
-  .acts { display: flex; gap: 4px; }
-  .small { font-size: 12px; }
+  .acts { display: flex; gap: 8px; }
   .small-check { font-size: 13px; white-space: nowrap; }
   .pick { position: relative; }
   .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; min-width: 160px; padding: 6px; display: grid; gap: 2px; background: var(--surface-solid); }

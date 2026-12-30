@@ -9,6 +9,10 @@
   --r-md: 12px;
   --r-sm: 10px;
   --r-xs: 8px;
+  /* One height for everything that stands in a row: buttons, fields, lists.
+     --h normal, --h-s in tight places; larger where a finger is used. */
+  --h: 38px;
+  --h-s: 32px;
   --font: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   --bg: #0f1115;
@@ -105,10 +109,11 @@ button.primary, a.button.primary { background: var(--accent); border-color: var(
 button.primary:hover, a.button.primary:hover { filter: brightness(1.08); }
 button.danger { color: var(--bad-text); }
 button.danger:hover { border-color: var(--bad); }
+button:has(> .sym), a.button, label.button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 button.ghost { background: transparent; border-color: transparent; }
 button.ghost:hover { background: var(--surface-2); border-color: var(--border); }
 button.small { padding: 4px 10px; font-size: 13px; border-radius: var(--r-xs); }
-button.icon { padding: 6px; width: 34px; height: 34px; display: inline-grid; place-items: center; }
+button.icon { padding: 0; width: var(--h); height: var(--h); display: inline-grid; place-items: center; }
 
 /* The opened list of a select is drawn by the browser, which cannot show a
    see-through colour: it gets a solid one, set by the theme where the field
@@ -124,11 +129,13 @@ input, select, textarea {
   background: var(--surface-solid);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-sm);
-  padding: 9px 12px;
+  padding: 8px 12px;
+  min-height: var(--h);
   outline: none;
 }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
-input[type='checkbox'], input[type='radio'] { width: auto; accent-color: var(--accent); }
+input[type='checkbox'], input[type='radio'] { width: 18px; height: 18px; min-height: 0; margin: 0; flex: none; accent-color: var(--accent); }
+input[type='range'] { min-height: 0; padding: 0; height: 24px; border: 0; background: none; box-shadow: none; accent-color: var(--accent); }
 input[type='color'] { padding: 2px; height: 38px; width: 60px; }
 
 label.field { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
@@ -150,11 +157,74 @@ label.field > span { font-weight: 500; }
   box-shadow: var(--shadow);
 }
 
+/* On or off, in the settings. */
+input.switch {
+  appearance: none; position: relative; width: 40px; height: 24px; padding: 0; margin: 0; border-radius: 12px; cursor: pointer;
+  background: color-mix(in srgb, var(--text) 18%, transparent); border: 1px solid color-mix(in srgb, var(--text) 22%, transparent); transition: background .15s, border-color .15s;
+}
+input.switch::before {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--text); transition: transform .15s;
+}
+input.switch:checked { background: var(--accent); border-color: var(--accent); }
+input.switch:checked::before { transform: translateX(16px); background: var(--on-accent, #fff); }
+input.switch:disabled { cursor: default; opacity: .5; }
+input.switch:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The settings: titled groups, one row per setting (SetGroup, SetRow, SetSwitch). */
+.set-ui button:not(.small), .set-ui a.button:not(.small), .set-ui label.button:not(.small) { min-height: var(--h); padding-block: 0; }
+.set-ui button.small, .set-ui a.button.small { min-height: var(--h-s); padding-block: 0; }
+.set-ui button, .set-ui a.button, .set-ui label.button { font-size: 14px; }
+.set-ui button.small { font-size: 13px; }
+.set-group { display: grid; gap: 8px; min-width: 0; }
+.set-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 24px; }
+.set-head h4 { margin: 0; font-size: 15px; font-weight: 600; }
+.set-note { margin: 0 0 4px; font-size: 13px; line-height: 1.5; color: var(--muted); max-width: 72ch; }
+.set-box { border: 1px solid var(--border); border-radius: var(--r-md); background: color-mix(in srgb, var(--text) 3%, transparent); min-width: 0; }
+.set-box > * + *, .set-rows > * + * { border-top: 1px solid var(--border); }
+.set-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 24px; padding: 12px 16px; min-height: 56px; }
+label.set-row { cursor: pointer; }
+.set-row.off { cursor: default; }
+.set-row.off .set-text { opacity: .6; }
+.set-text { display: grid; gap: 2px; min-width: 0; }
+.set-label { font-size: 14px; }
+.set-help { font-size: 13px; line-height: 1.45; color: var(--muted); max-width: 64ch; }
+.set-ctl { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; font-size: 14px; }
+.set-ctl > select { width: 280px; }
+.set-ctl > input:not([type='checkbox']):not([type='time']) { width: 280px; }
+.set-ctl > input[type='range'] { width: 200px; }
+.set-row.stack { grid-template-columns: minmax(0, 1fr); }
+.set-row.stack .set-ctl { display: block; }
+.set-row.stack .set-ctl > input { width: 100%; }
+.set-row.stack .set-ctl > select { width: 100%; }
+.set-below { grid-column: 1 / -1; }
+.with-button { display: flex; gap: 8px; }
+.with-button input, .with-button select { flex: 1; min-width: 0; }
+.with-button button { flex: none; }
+/* Found by the settings search. */
+.set-found { animation: set-found 1.6s ease-out; }
+@keyframes set-found { from { background: color-mix(in srgb, var(--accent) 30%, transparent); } }
+
+/* A few choices next to each other (SetChoice). */
+.choice { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--surface-solid); padding: 2px; gap: 2px; }
+.set-ui .choice button { min-height: calc(var(--h) - 6px); border: 0; border-radius: calc(var(--r-sm) - 3px); background: none; padding: 0 12px; color: var(--muted); }
+.set-ui .choice button:hover { color: var(--text); }
+.set-ui .choice button.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); font-weight: 500; }
+
 .row { display: flex; gap: 8px; align-items: center; }
 .spacer { flex: 1; }
 
+@media (pointer: coarse) {
+  :root { --h: 44px; --h-s: 38px; }
+}
 @media (max-width: 640px) {
   html, body { font-size: 14px; }
+  /* Below 16 px iOS zooms into a field that is tapped. */
+  input, select, textarea { font-size: 16px; }
+  .set-row:not(.switchrow) { grid-template-columns: minmax(0, 1fr); }
+  .set-row:not(.switchrow) .set-ctl { justify-content: flex-start; flex-wrap: wrap; }
+  .set-ctl > select, .set-ctl > input:not([type='checkbox']):not([type='time']):not([type='range']) { width: 100%; }
+  .set-ctl > input[type='range'] { flex: 1; }
 }
 
 /* Less movement when the system asks for it. The loading circle keeps turning

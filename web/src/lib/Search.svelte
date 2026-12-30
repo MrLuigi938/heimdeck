@@ -464,7 +464,7 @@
   .panel.inline { position: static; flex: 1; min-height: 0; max-height: none; align-content: start; background: var(--surface); backdrop-filter: blur(14px); }
   .search-icon { width: 100%; height: 100%; min-height: 40px; padding: 0; display: grid; place-items: center; border-radius: 14px; background: var(--surface); backdrop-filter: blur(14px); border-color: var(--border); color: var(--muted); }
   .search-icon:hover { color: var(--text); }
-  .glass { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .glass { position: absolute; z-index: 1; display: grid; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
   input { padding: 12px 44px 12px 40px; border-radius: 14px; background: var(--surface); backdrop-filter: blur(14px); border-color: var(--border); }
   /* Empties the field; only there while something is typed. */
   .clear {

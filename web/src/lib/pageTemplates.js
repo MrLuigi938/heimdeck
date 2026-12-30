@@ -58,6 +58,12 @@ const slotNo = (id) => (/^g\d{1,4}$/.test(id) ? Number(id.slice(1)) : 0);
 //   otherwise go below, so no note and no picture is lost.
 //   sources: { weather: [{id}], … } to fill blocks that take their data from a tile.
 //   keepEmpty: also blocks without a source (they ask for one).
+// A block still exactly as a template brings it: nothing of one's own is lost without it.
+function untouched(b) {
+  const bare = (o) => JSON.stringify(Object.entries(o || {}).sort());
+  return TEMPLATES.some((tpl) => Object.values(tpl.blocks || {}).some((x) => x.type === b.type && bare(x.opt) === bare(b.opt) && bare(x.style) === bare(b.style)));
+}
+
 export function applyTemplate(tpl, { groupIds = [], current = null, sources = {}, keepEmpty = false } = {}) {
   const blocks = {};
   const idOf = {}; // the template's block → the block on this page
@@ -79,6 +85,7 @@ export function applyTemplate(tpl, { groupIds = [], current = null, sources = {}
     idOf[key] = id;
     blocks[id] = { type: raw.type, ...(def.source ? { tile } : {}), ...(raw.opt && Object.keys(raw.opt).length ? { opt: { ...raw.opt } } : {}), ...(raw.style && Object.keys(raw.style).length ? { style: { ...raw.style } } : {}) };
   }
+  for (const id of Object.keys(left)) if (untouched(left[id])) delete left[id];
   Object.assign(blocks, left);
 
   const place = (from, before) => {

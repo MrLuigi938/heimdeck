@@ -53,7 +53,7 @@
   }
   .modal:focus { outline: none; }
   .modal.wide { width: min(780px, 100%); }
-  .modal.settings { width: min(940px, 100%); height: min(720px, calc(100dvh - 32px)); }
+  .modal.settings { width: min(1100px, 100%); height: min(820px, calc(100dvh - 32px)); }
   .modal.settings .body { padding: 0; overflow: hidden; display: block; }
   header { display: flex; align-items: center; padding: 16px 16px 8px 20px; }
   h2 { margin: 0; font-size: 18px; flex: 1; }

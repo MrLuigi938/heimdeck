@@ -21,6 +21,13 @@
     box = { left: Math.round(r.left), width: Math.round(r.width) };
     stuck = on;
   }
+  // The marked group stays in view in a bar that scrolls sideways.
+  $effect(() => {
+    active;
+    const row = nav?.firstElementChild;
+    const chip = row?.querySelector('.on');
+    if (chip) row.scrollTo({ left: chip.offsetLeft - row.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2, behavior: 'smooth' });
+  });
   $effect(() => {
     sticky;
     arranging;
@@ -44,13 +51,13 @@
 </div>
 
 <style>
-  .jb-slot { width: 100%; height: 100%; display: flex; align-items: center; min-width: 0; overflow: hidden; }
-  .jumpbar-block { position: relative; width: 100%; padding: 6px 8px; min-width: 0; }
-  .jumpbar-block::before { content: ''; position: absolute; inset: 0; border-radius: var(--radius); background: color-mix(in srgb, var(--surface-solid) 82%, transparent); backdrop-filter: blur(12px); opacity: 0; transition: opacity .2s; pointer-events: none; }
-  .jumpbar-block.stuck { position: fixed; top: 0; z-index: 25; }
-  .jumpbar-block.stuck::before { opacity: 1; box-shadow: var(--shadow); }
-  .jump-chips { position: relative; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-  .jump-chip { flex: none; padding: 5px 13px; font-size: 13px; border-radius: 999px; background: var(--surface); backdrop-filter: blur(10px); border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+  /* One row, whatever the block: more groups than fit scroll sideways, the
+     marked one comes into view. It has the same height stuck and in its place. */
+  .jb-slot { width: 100%; height: 100%; display: flex; align-items: center; min-width: 0; }
+  .jumpbar-block { position: relative; width: 100%; min-width: 0; }
+  .jumpbar-block.stuck { position: fixed; top: 0; z-index: 25; padding: 6px 8px; border-radius: 0 0 var(--r-md) var(--r-md); background: var(--surface-solid); box-shadow: var(--shadow); }
+  .jump-chips { display: flex; gap: 4px; justify-content: safe center; overflow-x: auto; scrollbar-width: none; }
+  .jump-chip { flex: none; height: 32px; min-height: 0; padding: 0 12px; font-size: 13px; border-radius: var(--r-xs); background: var(--surface); border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
   .jump-chip:hover { color: var(--text); border-color: var(--border-strong); }
   .jump-chip.on { background: color-mix(in srgb, var(--accent) 20%, var(--surface-solid)); border-color: var(--accent); color: var(--text); font-weight: 500; }
   .none { font-size: 13px; color: var(--muted); }

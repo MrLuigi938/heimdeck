@@ -1,4 +1,6 @@
 <script>
+  import SetGroup from './SetGroup.svelte';
+  import SetSwitch from './SetSwitch.svelte';
   import Sym from './Sym.svelte';
   // Login with an identity provider (OpenID Connect) – admin only, shown
   // under user management. The client secret is never sent back; an empty
@@ -53,13 +55,14 @@
 </script>
 
 {#if cfg}
-  <details class="sso" bind:open>
-    <summary><Sym n="schluessel" /> {t('Anmeldung mit SSO (OpenID Connect)')} {#if cfg.enabled}<span class="tag">{t('aktiv')}</span>{/if}</summary>
+  <SetGroup title={t('Anmeldung mit SSO (OpenID Connect)')}>
+  <details class="sso" bind:open data-set={t('Anmeldung mit SSO (OpenID Connect)')}>
+    <summary>{cfg.enabled ? t('Eingeschaltet – Einstellungen ansehen') : t('Einrichten')} {#if cfg.enabled}<span class="tag">{t('aktiv')}</span>{/if}</summary>
     <form onsubmit={save}>
       <p class="help">{t('Mit Authentik, Authelia, Keycloak, Pocket ID & Co.: Lege dort eine Anwendung bzw. einen OAuth2/OpenID-Provider für Heimdeck an und trag als Weiterleitungs-Adresse (Redirect URI) diese ein:')}</p>
       <div class="secret-row">
         <input readonly value={callback} onfocus={(e) => e.target.select()} aria-label={t('Weiterleitungs-Adresse')} />
-        <button type="button" class="small" onclick={copy}><Sym n="liste" /> {t('Kopieren')}</button>
+        <button type="button" onclick={copy}><Sym n="kopieren" size={16} /> {t('Kopieren')}</button>
       </div>
       <label class="field">
         <span>{t('Issuer-Adresse')}</span>
@@ -100,14 +103,15 @@
         <label class="check"><input type="checkbox" bind:checked={cfg.insecure} /> {t('Zertifikat des Anbieters nicht prüfen (selbstsigniert)')}</label>
       </details>
       <label class="check"><input type="checkbox" bind:checked={cfg.enabled} /> <b>{t('Anmeldung mit SSO einschalten')}</b></label>
-      <div class="row"><span class="spacer"></span><button class="primary small" disabled={saving}>{saving ? t('Prüfe …') : t('Speichern')}</button></div>
+      <div class="row"><span class="spacer"></span><button class="primary" disabled={saving}>{saving ? t('Prüfe …') : t('Speichern')}</button></div>
     </form>
   </details>
+  </SetGroup>
 {/if}
 
 <style>
-  .sso { margin-top: 18px; border: 1px solid var(--border); border-radius: var(--r-md); padding: 10px 12px; }
-  .sso > summary { cursor: pointer; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .sso { padding: 14px 16px; }
+  .sso > summary { cursor: pointer; font-size: 14px; }
   form { display: grid; gap: 12px; margin-top: 12px; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   @media (max-width: 600px) { .two { grid-template-columns: 1fr; } }

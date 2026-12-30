@@ -3,11 +3,13 @@
   import { pack, place, gapFor, closeGaps } from './pageLayout.js';
 
   // The whole page as a grid of blocks: title, search, buttons and groups.
-  // 12 columns that grow with the window. While arranging, rows have a fixed
-  // height, so the boxes show exactly where things go; otherwise a row grows
-  // with its content (a group with more tiles pushes what is below further down).
-  export const ROW = 29;
-  export const GAP = 12;
+  // 12 columns that grow with the window, rows of one fixed height. Only a
+  // group makes its rows taller (more tiles push what is below further down);
+  // every other block keeps to its rows, so the page looks the same while
+  // arranging and afterwards. A row and its gap together are 41 px.
+  export const ROW = 33;
+  export const ROW_GAP = 8;
+  export const GAP = 12; // between columns
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
   // Blocks without a position (new groups, or the layout was just started) go
@@ -98,7 +100,7 @@
   // nothing is ever cut off and nothing on the page scrolls by itself – a
   // scrolling group would catch the mouse wheel. A height set by hand is the
   // least it takes. Only while arranging all groups keep their rows.
-  const isFixed = (b) => b.fixed || (b.kind === 'group' && arranging);
+  const isFixed = (b) => b.kind !== 'group' || arranging;
 
   // Rows a block's content needs at its current width.
   // While arranging a group fills its whole block (flex: 1), so its scrollHeight
@@ -113,7 +115,7 @@
     const h = el.scrollHeight;
     el.style.flex = flex;
     el.style.height = height;
-    return Math.ceil((h + GAP) / (ROW + GAP));
+    return Math.ceil((h + ROW_GAP) / (ROW + ROW_GAP));
   }
   // Blocks whose content is taller than the block (marked while arranging).
   let tooSmall = $state({});
@@ -137,7 +139,7 @@
 
   function steps() {
     const r = gridEl.getBoundingClientRect();
-    return { colStep: (r.width - GAP * (COLS - 1)) / COLS + GAP, rowStep: ROW + GAP };
+    return { colStep: (r.width - GAP * (COLS - 1)) / COLS + GAP, rowStep: ROW + ROW_GAP };
   }
 
   // Heights the content needs right now, in rows: called before arranging
@@ -147,12 +149,8 @@
     const out = items.map((it) => {
       const el = cells[it.id];
       if (!el) return it;
-      // Groups: a hand-set height stays, the others take what their tiles need.
-      if (it.id.startsWith('g')) return it.fix ? it : { ...it, h: Math.max(minOf(it.id).h, needRows(it.id)) };
-      // The others: what their content needs (not the cell, which a tall neighbour
-      // in the same rows may have stretched); the search panel keeps its height.
-      if (blocks.find((x) => x.id === it.id)?.fixed) return it;
-      return { ...it, h: Math.max(it.h, needRows(it.id)) };
+      // A height set by hand stays, the other groups take what their tiles need.
+      return it.fix || blocks.find((x) => x.id === it.id)?.kind !== 'group' ? it : { ...it, h: Math.max(minOf(it.id).h, needRows(it.id)) };
     });
     return toPositions(pack(out));
   }
@@ -300,7 +298,7 @@
   {#each blocks as b (b.id)}
     {@const it = byId[b.id]}
     {#if it}
-      <div class="pcell pb-{b.kind || b.id}" class:fixed={isFixed(b)} class:moving={action?.it.id === b.id} style:grid-area={area(it)} bind:this={cells[b.id]}>
+      <div class="pcell pb-{b.kind || b.id}" class:fixed={isFixed(b)} class:moving={action?.it.id === b.id} class:at-left={it.x === 0} class:at-right={it.x + it.w === COLS} class:one={it.h <= 1} style:grid-area={area(it)} bind:this={cells[b.id]}>
         {@render block(b, it)}
         {#if arranging}
           <!-- div, not button: themes style every button (gradients, frames) and would cover the block. -->
@@ -322,17 +320,21 @@
 
 <style>
   .pgrid {
-    position: relative; display: grid; gap: 12px 12px;
-    grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), minmax(29px, auto));
+    position: relative; display: grid; gap: 8px 12px;
+    grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), minmax(33px, auto));
   }
-  .pgrid.arranging { grid-template-rows: repeat(var(--rows), 29px); }
+  .pgrid.arranging { grid-template-rows: repeat(var(--rows), 33px); }
   .cells {
-    position: absolute; inset: 0; display: grid; gap: 12px; pointer-events: none;
-    grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), 29px);
+    position: absolute; inset: 0; display: grid; gap: 8px 12px; pointer-events: none;
+    grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), 33px);
   }
   .cells span { border: 1px dashed var(--border-strong); border-radius: var(--r-xs); opacity: .4; }
   /* Each block is a size container, so its content can follow its size. */
-  .pcell { position: relative; min-width: 0; display: flex; flex-direction: column; justify-content: center; container-type: inline-size; }
+  /* --ctl: the one height of everything to click in the head of the page (buttons,
+     dashboard switch, search): 32 px in one row, 40 px from two rows on. A larger
+     block gives more room, not larger buttons. */
+  .pcell { --ctl: 40px; --ctl-font: 15px; position: relative; min-width: 0; display: flex; flex-direction: column; justify-content: center; container-type: inline-size; }
+  .pcell.one { --ctl: 32px; --ctl-font: 14px; }
   .pcell.pb-group { justify-content: flex-start; }
   .pcell > :global(*) { min-width: 0; }
   /* Fixed blocks keep the height they were given and scroll inside. */
@@ -342,10 +344,9 @@
   /* The plain search field keeps its own height, in the middle of its block (only the tall panel fills it). */
   .pcell.fixed > :global(.search:not(.tall)), .pcell.fixed > :global(.search-icon) { flex: none; margin: auto 0; }
   /* The search follows its block: the field as wide as the block and taller with more rows. */
-  .pcell.pb-search > :global(.search:not(.tall)) { max-width: none; --field-h: clamp(40px, 62cqh, 64px); }
-  .pcell.pb-search > :global(.search:not(.tall) > input) { height: var(--field-h); font-size: clamp(14px, calc(var(--field-h) * .36), 21px); padding-left: calc(var(--field-h) * .9); }
-  .pcell.pb-search > :global(.search:not(.tall) .glass) { left: calc(var(--field-h) * .32); }
-  .pcell.fixed > :global(.search-icon) { height: clamp(36px, 80cqh, 64px); }
+  .pcell.pb-search > :global(.search:not(.tall)) { max-width: none; }
+  .pcell.pb-search > :global(.search:not(.tall) > input) { height: var(--ctl); min-height: 0; padding-block: 0; font-size: var(--ctl-font); }
+  .pcell.fixed > :global(.search-icon) { width: var(--ctl); height: var(--ctl); min-height: 0; margin: auto; }
   /* While arranging a group shows what fits into its rows (a preview, it never scrolls). */
   .pcell.fixed.pb-group > :global(*) { overflow: hidden; align-content: start; }
   .arranging .pcell { min-height: 0; overflow: hidden; border-radius: var(--radius); }
@@ -365,7 +366,12 @@
   .handle:active { cursor: grabbing; }
   .tag {
     position: absolute; left: 6px; top: 6px; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent, #fff);
+    font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 6px; background: var(--accent); color: var(--on-accent, #fff);
+  }
+  /* With a mouse the name shows on the block being pointed at, so it does not cover what is below it. */
+  @media (hover: hover) {
+    .handle:not(:hover, :focus-visible) .tag:not(:has(.more)) { opacity: 0; }
+    .moving .handle .tag { opacity: 1 !important; }
   }
   .tag .more { font-weight: 700; }
   .tools { position: absolute; right: 6px; top: 6px; display: flex; gap: 4px; cursor: default; }
@@ -373,7 +379,6 @@
   /* A block one row high: name and buttons in the middle and a bit smaller, so they stay inside. */
   .handle.low .tag, .handle.low .tools { top: 50%; transform: translateY(-50%); }
   .handle.low .tools { right: 4px; gap: 2px; }
-  .handle.low .tools :global(.btool) { width: 20px; height: 20px; font-size: 11px; }
   /* A narrow block: the name gives way to the buttons. */
   .handle:has(.tools:not(:empty)) .tag { max-width: calc(100% - 76px); }
   .resize {

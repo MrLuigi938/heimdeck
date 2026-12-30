@@ -248,6 +248,13 @@
     jumpTargets;
     trackGroup();
   });
+  // The marked group stays in view in the bar, which scrolls sideways.
+  $effect(() => {
+    activeGroup;
+    const row = jumpBarEl?.firstElementChild;
+    const chip = row?.querySelector('.on');
+    if (chip) row.scrollTo({ left: chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2, behavior: 'smooth' });
+  });
   let flashGroup = $state(0);
   function jumpToGroup(id) {
     jumpSheet = false;
@@ -757,7 +764,8 @@
   // desktop: {block: {x, y, w, h}}, tablet: {…} }. A dashboard's own layout wins over
   // the one for all. Blocks: title, boards, greet, search, tools, settings and g<group id>.
   // Phones stay automatic and only take the order of the groups from it.
-  const deviceOf = () => (innerWidth <= 640 ? 'phone' : innerWidth <= 1100 ? 'tablet' : 'desktop');
+  // Asked like the styles do (matchMedia): innerWidth can still be the old width right after a turn or resize.
+  const deviceOf = () => (matchMedia('(max-width: 640px)').matches ? 'phone' : matchMedia('(max-width: 1100px)').matches ? 'tablet' : 'desktop');
   let device = $state(deviceOf());
   $effect(() => {
     const update = () => (device = deviceOf());
@@ -796,11 +804,9 @@
   let settingsApart = $derived(!!activeLayout?.settingsApart);
   let pageBlocks = $derived([
     { id: 'title', label: t('Titel'), size: { w: 3, h: 1 } },
-    // Buttons, dashboard switch and settings keep the size they are given and grow and shrink with it.
     ...(boards.length > 1 ? [{ id: 'boards', label: t('Dashboard wechseln'), size: { w: 2, h: 1 }, fixed: true }] : []),
     ...(settings.showGreeting !== 'false' ? [{ id: 'greet', label: t('Begrüßung'), size: { w: 4, h: 2 } }] : []),
-    // Two rows at least: the field (and the icon) is taller than one row.
-    { id: 'search', label: t('Suche'), size: { w: 4, h: 2 }, min: { w: 1, h: 2 }, fixed: true },
+    { id: 'search', label: t('Suche'), size: { w: 4, h: 2 }, fixed: true },
     { id: 'tools', label: t('Knöpfe'), size: { w: 3, h: 1 }, fixed: true },
     ...(settingsApart ? [{ id: 'settings', label: t('Einstellungen'), size: { w: 1, h: 1 }, fixed: true }] : []),
     ...infoBlocks.map(({ id, block }) => {
@@ -813,37 +819,38 @@
     }),
     ...boardGroups.filter(groupShown).map((g) => ({ id: 'g' + g.id, kind: 'group', label: g.name, size: { w: 12, h: 4 }, min: { w: 2, h: 2 }, group: g })),
   ].filter((b) => !hiddenParts.has(b.id) || (b.id === 'tools' && !settingsApart)));
-  // How many buttons the buttons block holds: they share its width.
+  // How many buttons the buttons block holds.
   let toolCount = $derived(
     (hasExternal ? 1 : 0) + (hasHidden ? 1 : 0) + ((data?.docker || data?.proxmox) && !readOnly ? 1 : 0) + (readOnly ? 0 : 1) + 1 + (settingsApart ? 0 : 1),
   );
-  // Buttons on the free page as large as their block allows: in one row, or –
-  // when the block is narrow or tall – in as many rows as make them largest
-  // (six buttons in a narrow block: two rows of three instead of six tiny ones).
-  function fitTools(node, n) {
-    let count = n;
-    const GAP = 6;
+  // The buttons of a block on the free page: always the same size (32 px in one
+  // row, 40 px from two rows on), in as few rows as fit. Only a block too small
+  // for that gets a smaller size – one of three, never something in between.
+  function fitTools(node, now) {
+    const GAP = 4;
+    let { count, h } = now;
+    const cell = node.parentElement;
     const run = () => {
-      // The room inside the padding (the background behind the buttons has some).
       const cs = getComputedStyle(node);
-      const W = node.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-      const H = node.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-      if (!W || !H || !count) return;
-      let best = { b: 0, c: count };
-      for (let r = 1; r <= count; r++) {
-        const c = Math.ceil(count / r);
-        // One row keeps a margin above and below (76 % of the height), as before.
-        const b = Math.min(((H - (r - 1) * GAP) / r) * (r === 1 ? 0.76 : 0.92), (W - (c - 1) * GAP) / c, 72);
-        if (b > best.b + 0.5) best = { b, c };
+      const W = cell.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const H = h * 41 - 8 - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      if (W <= 0 || !count) return;
+      let size = 24, cols = Math.max(1, Math.floor((W + GAP) / (24 + GAP)));
+      for (const b of h > 1 ? [40, 32, 28] : [32, 28]) {
+        const c = Math.floor((W + GAP) / (b + GAP));
+        if (c < 1 || Math.ceil(count / c) * (b + GAP) - GAP > H + 1) continue;
+        size = b;
+        cols = c;
+        break;
       }
-      // Never larger than the room: a flat, narrow block gets smaller buttons
-      // rather than a row that sticks out of it.
-      node.style.setProperty('--b', Math.max(14, Math.floor(best.b)) + 'px');
-      node.style.setProperty('--cols', best.c);
+      // Two rows of three rather than five and one.
+      const rows = Math.ceil(count / Math.min(cols, count));
+      node.style.setProperty('--b', size + 'px');
+      node.style.setProperty('--cols', Math.ceil(count / rows));
     };
     const ro = new ResizeObserver(run);
-    ro.observe(node);
-    return { update(v) { count = v; run(); }, destroy: () => ro.disconnect() };
+    ro.observe(cell);
+    return { update(v) { ({ count, h } = v); run(); }, destroy: () => ro.disconnect() };
   }
   // Settings as a block of their own, or back with the buttons.
   function setSettingsApart(apart) {
@@ -1010,7 +1017,8 @@
     } else {
       next.boards[board.id] = draft.layout;
     }
-    if (await storeLayouts(next)) {
+    // Nothing changed: nothing to save, the page stays exactly as it was.
+    if (JSON.stringify(draft) === arrangedBefore && draft.layout.mode === (ownLayout || layouts.all)?.mode || (await storeLayouts(next))) {
       arranging = false;
       draft = null;
     }
@@ -1248,49 +1256,44 @@
 
     {#if editMode}
       <div class="editbar card">
-        <span><Sym n="stift" /> {t('Bearbeitungsmodus: Kacheln per Drag & Drop verschieben, anklicken zum Bearbeiten.')}</span>
+        <span class="bar-title" title={t('Kacheln ziehen zum Verschieben, anklicken zum Bearbeiten.')}><Sym n="stift" size={18} /> <span>{t('Bearbeiten')}</span></span>
+        <span class="bar-hint">{t('Kacheln ziehen zum Verschieben, anklicken zum Bearbeiten.')}</span>
         <span class="spacer"></span>
         {#if device !== 'phone' && allTiles.length}
-          <button class="small" onclick={startArrange} title={t('Titel, Suche, Knöpfe und Gruppen frei auf der Seite anordnen')}><Sym n="kacheln" /> {t('Seite anordnen')}</button>
+          <button class="small" onclick={startArrange} title={t('Titel, Suche, Knöpfe und Gruppen frei auf der Seite anordnen')}><Sym n="kacheln" size={16} /> {t('Seite anordnen')}</button>
         {/if}
-        <button class="small" onclick={addGroup}>+ {t('Gruppe')}</button>
+        <button class="small" onclick={addGroup}><Sym n="plus" size={16} /> {t('Gruppe')}</button>
         <button class="small primary" onclick={() => (editMode = false)}>{t('Fertig')}</button>
       </div>
     {/if}
 
     {#if arranging && draft}
       <div class="editbar arrangebar card">
-        <span class="arrange-text"><Sym n="kacheln" /> {t('Seite anordnen: Teile ziehen, über die Ecke unten rechts die Größe ändern.')}
-          <span class="muted">{device === 'tablet' ? t('Gilt für Tablets und kleinere Fenster.') : t('Gilt für große Bildschirme; Handys ordnen automatisch, in dieser Reihenfolge.')}</span>
-          {#if draft.scope === 'all' && draft.hadOwn}<span class="muted">{t('Beim Speichern verliert dieses Dashboard sein eigenes Layout.')}</span>{/if}
-        </span>
+        <span class="bar-title"><Sym n="kacheln" size={18} /> <span>{t('Seite anordnen')}</span></span>
+        <button class="small icon" onclick={() => stepTo(steps.undo())} disabled={!steps.canUndo} title="{t('Rückgängig')} (Strg+Z)" aria-label={t('Rückgängig')}><Sym n="zurueck" size={18} /></button>
+        <button class="small icon" onclick={() => stepTo(steps.redo())} disabled={!steps.canRedo} title="{t('Wiederholen')} (Strg+Y)" aria-label={t('Wiederholen')}><Sym n="wieder" size={18} /></button>
+        <button class="small" onclick={() => (blockEdit = { id: '' })} title={t('Uhr, Wetter, Status, Termine, Text oder Countdown auf die Seite legen')}><Sym n="plus" size={16} /> <span>{t('Block')}</span></button>
+        <button class="small" onclick={() => (layoutDialog = true)} title={t('Fertige Seiten übernehmen, Layouts sichern und laden')}><Sym n="vorlage" size={16} /> <span class="wide-only">{t('Vorlagen')}</span></button>
+        <div class="hidden-parts">
+          <button class="small" onclick={() => (hiddenMenu = !hiddenMenu)} aria-expanded={hiddenMenu} title={t('Gilt für, Ausgeblendetes, Zurücksetzen')}><Sym n="mehr" size={16} /> <span class="wide-only">{draft.scope === 'all' ? t('Alle Dashboards') : t('Nur dieses')}</span></button>
+          {#if hiddenMenu}
+            <div class="board-menu card" role="menu">
+              <div class="menu-label first">{t('Gilt für')}</div>
+              <button role="menuitemradio" aria-checked={draft.scope === 'all'} class:on={draft.scope === 'all'} onclick={() => setScope('all')}>{t('Alle Dashboards')}</button>
+              <button role="menuitemradio" aria-checked={draft.scope === 'board'} class:on={draft.scope === 'board'} onclick={() => setScope('board')}>{t('Nur dieses')}</button>
+              {#if draft.scope === 'board' && ownBoards.length > 1}<button role="menuitem" onclick={useForAll}>{t('Dieses Layout für alle übernehmen')}</button>{/if}
+              <p class="menu-note">{device === 'tablet' ? t('Gilt für Tablets und kleinere Fenster.') : t('Gilt für große Bildschirme; Handys ordnen automatisch, in dieser Reihenfolge.')}</p>
+              {#if draft.scope === 'all' && draft.hadOwn}<p class="menu-note warn">{t('Beim Speichern verliert dieses Dashboard sein eigenes Layout.')}</p>{/if}
+              {#if draft.layout.hidden?.length}
+                <div class="menu-label">{t('Ausgeblendet – wieder zeigen')}</div>
+                {#each draft.layout.hidden as id (id)}<button role="menuitem" onclick={() => showPart(id)}><Sym n="auge" size={16} /> {t(PART_LABELS[id] || id)}</button>{/each}
+              {/if}
+              <div class="menu-label"></div>
+              <button role="menuitem" class="danger" onclick={() => { hiddenMenu = false; resetArrange(); }}>{t('Automatisch anordnen')}</button>
+            </div>
+          {/if}
+        </div>
         <span class="spacer"></span>
-        <div class="seg" role="group" aria-label={t('Gilt für')}>
-          <button class="small" class:on={draft.scope === 'all'} aria-pressed={draft.scope === 'all'} onclick={() => setScope('all')}>{t('Alle Dashboards')}</button>
-          <button class="small" class:on={draft.scope === 'board'} aria-pressed={draft.scope === 'board'} onclick={() => setScope('board')}>{t('Nur dieses')}</button>
-        </div>
-        {#if draft.scope === 'board' && ownBoards.length > 1}
-          <button class="small" onclick={useForAll} title={t('Dieses Layout für alle Dashboards übernehmen')}>{t('Für alle übernehmen')}</button>
-        {/if}
-        <div class="seg" role="group" aria-label={t('Rückgängig und wiederholen')}>
-          <button class="small" onclick={() => stepTo(steps.undo())} disabled={!steps.canUndo} title="{t('Rückgängig')} (Strg+Z)" aria-label={t('Rückgängig')}><Sym n="zurueck" /></button>
-          <button class="small" onclick={() => stepTo(steps.redo())} disabled={!steps.canRedo} title="{t('Wiederholen')} (Strg+Y)" aria-label={t('Wiederholen')}><Sym n="wieder" /></button>
-        </div>
-        <button class="small" onclick={() => (layoutDialog = true)} title={t('Fertige Seiten übernehmen, Layouts sichern und laden')}><Sym n="vorlage" /> {t('Vorlagen')}</button>
-        <button class="small" onclick={() => (blockEdit = { id: '' })} title={t('Uhr, Wetter, Status, Termine, Text oder Countdown auf die Seite legen')}>+ {t('Block')}</button>
-        {#if draft.layout.hidden?.length}
-          <div class="hidden-parts">
-            <button class="small" onclick={() => (hiddenMenu = !hiddenMenu)} aria-expanded={hiddenMenu}><Sym n="auge" /> {t('Ausgeblendet ({n})', { n: draft.layout.hidden.length })}</button>
-            {#if hiddenMenu}
-              <div class="board-menu card" role="menu">
-                {#each draft.layout.hidden as id (id)}
-                  <button role="menuitem" onclick={() => showPart(id)}>{t(PART_LABELS[id] || id)} – {t('wieder zeigen')}</button>
-                {/each}
-              </div>
-            {/if}
-          </div>
-        {/if}
-        <button class="small" onclick={resetArrange}>{t('Zurücksetzen')}</button>
         <button class="small" onclick={cancelArrange}>{t('Abbrechen')}</button>
         <button class="small primary" onclick={saveArrange}>{t('Fertig')}</button>
       </div>
@@ -1328,7 +1331,7 @@
       {:else if b.id === 'search'}
         {@render searchBlock(searchShape(it))}
       {:else if b.id === 'tools'}
-        <div class="tools on-bg pb fit-tools" use:fitTools={toolCount}>
+        <div class="tools on-bg pb fit-tools" use:fitTools={{ count: toolCount, h: it.h }}>
           {@render toolButtons()}
           {#if !settingsApart}
             {@render settingsButton(false)}
@@ -1338,7 +1341,7 @@
           {/if}
         </div>
       {:else if b.id === 'settings'}
-        <div class="tools on-bg pb fit-tools settings-block" use:fitTools={1}>
+        <div class="tools on-bg pb fit-tools settings-block" use:fitTools={{ count: 1, h: it.h }}>
           {@render settingsButton(it.w >= 2)}
           {#if updateBubble}
             <button class="update-bubble" onclick={() => { updateBubble = false; openSettings('info'); }}><Sym n="hochladen" /> {t('Update verfügbar')}</button>
@@ -1567,23 +1570,23 @@
   /* Title and icons keep their width, the search gives way (also next to the AI sidebar). */
   .top { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(240px, 620px) minmax(max-content, 1fr); gap: 16px; align-items: center; position: relative; z-index: 30; }
   /* The brand block (with the dashboard menu) sits above the icons and search next to it. */
-  .brand { min-width: 0; position: relative; z-index: 2; }
+  .brand { min-width: 0; max-width: 100%; position: relative; z-index: 2; }
   h1 { margin: 0; font-size: 24px; letter-spacing: -.01em; }
   .greet { font-size: 13.5px; margin-top: 2px; line-height: 1.35; }
   .when { white-space: nowrap; }
   .title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .boards { position: relative; }
-  .board-btn { padding: 4px 10px; font-size: 13px; border-radius: 999px; display: inline-flex; gap: 6px; align-items: center; }
+  .board-btn { height: 32px; padding: 0 10px; font-size: 14px; border-radius: var(--r-xs); display: inline-flex; gap: 6px; align-items: center; }
   .caret { font-size: 10px; color: var(--muted); }
-  .board-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 45; min-width: 180px; padding: 6px; display: grid; gap: 2px; background: var(--surface-solid); }
-  .board-menu button { border: 0; background: none; text-align: left; padding: 8px 10px; border-radius: var(--r-xs); }
+  .board-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 45; min-width: 200px; max-width: min(360px, 90vw); padding: 6px; display: grid; gap: 2px; background: var(--surface-solid); }
+  .board-menu button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: var(--h); border: 0; background: none; text-align: left; padding: 0 10px; border-radius: var(--r-xs); white-space: nowrap; }
   .board-menu button:hover, .board-menu button.on { background: var(--surface-2); }
-  .menu-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 8px 10px 2px; border-top: 1px solid var(--border); margin-top: 4px; }
+  .menu-label { font-size: 12px; color: var(--muted); padding: 8px 10px 2px; border-top: 1px solid var(--border); margin-top: 4px; }
   .menu-owner { color: var(--muted); font-size: 12px; }
   /* A dashboard offered by someone else, and the note on a shared one. */
   .share-ask { display: flex; align-items: center; gap: 10px; padding: 10px 14px; font-size: 14px; flex-wrap: wrap; border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
   .share-ask .muted { display: block; font-size: 12.5px; }
-  .share-icon { font-size: 20px; }
+  .share-icon { --sym: 20px; }
   .shared-note { justify-self: start; font-size: 13px; color: var(--muted); padding: 5px 12px; border: 1px dashed var(--border-strong); border-radius: 999px; margin-top: -10px; }
   .empty-group { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--muted); padding: 10px 14px; border: 1px dashed var(--border-strong); border-radius: var(--radius); }
   .tools { display: flex; justify-content: flex-end; gap: 4px; }
@@ -1625,42 +1628,51 @@
   .tools.pb { align-self: center; align-items: center; flex-wrap: wrap; justify-content: center; max-width: 100%; }
   .tools.pb.column { flex-direction: column; flex-wrap: nowrap; }
   .settings-block { position: relative; }
-  .settings-btn.wide { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; max-width: 100%; }
   .btn-label { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* Too narrow for the name: only the gear, like the small button. */
-  @container (max-width: 150px) {
-    .settings-btn.wide .btn-label { display: none; }
-    .settings-btn.wide { padding: 8px; }
-  }
-  /* Buttons (and the settings) on the free page grow and shrink with their
-     block: fitTools sets --b (the size of one button) and --cols (buttons per row). */
+  /* Title and greeting keep to their rows. */
+  .brand.pb { flex: none !important; max-height: 100%; overflow: hidden; align-self: stretch; display: flex; flex-direction: column; justify-content: center; margin: auto 0; }
+  :global(body.has-bg) .brand.on-bg.pb { padding-block: 0; align-self: flex-start; }
+  .brand.pb h1 { line-height: 33px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :global(.pcell:not(.one)) .brand.pb h1 { font-size: 28px; line-height: 40px; }
+  :global(.pcell.one) .greet > :first-child { display: none; }
+  .brand.pb .greet { margin: 0; }
+  /* Buttons on the free page: fitTools sets their size (--b) and how many stand
+     in a row (--cols). The surface behind them is as wide as they are; at the
+     edge of the page they end with it. */
   .tools.pb.fit-tools {
-    --b: 32px;
-    width: 100%; height: 100%; box-sizing: border-box; align-self: stretch; display: grid; grid-template-columns: repeat(var(--cols, 6), auto);
-    justify-content: center; align-content: center; place-items: center; gap: 6px;
+    --b: 32px; width: fit-content; height: auto; flex: none; margin: auto; box-sizing: border-box; align-self: center; display: grid; grid-template-columns: repeat(var(--cols, 6), auto);
+    justify-content: center; align-content: center; place-items: center; gap: 4px;
   }
-  .fit-tools > button { width: var(--b); height: var(--b); min-width: 0; padding: 0; display: inline-grid; place-items: center; flex: none;
-    border-radius: calc(var(--b) * .3); font-size: calc(var(--b) * .44); }
-  .fit-tools > button :global(svg) { width: calc(var(--b) * .5); height: calc(var(--b) * .5); }
+  :global(.pcell.at-left) .tools.pb.fit-tools { align-self: flex-start; margin-left: 0; }
+  :global(.pcell.at-right:not(.at-left)) .tools.pb.fit-tools { align-self: flex-end; margin-right: 0; }
+  :global(body.has-bg .pcell.one) .tools.pb.fit-tools { padding: 0; border: 0; }
+  .fit-tools > button { width: var(--b); height: var(--b); min-width: 0; min-height: 0; padding: 0; display: inline-grid; place-items: center; flex: none; --sym: 20px; }
+  :global(.pcell.one) .fit-tools > button { --sym: 18px; }
   .fit-tools .net-label { display: none; }
-  .fit-tools > .logout.armed { width: auto; padding: 0 calc(var(--b) * .3); }
-  .fit-tools .logout-ask { font-size: calc(var(--b) * .34); }
-  .fit-tools .update-dot { top: 10%; right: 10%; width: calc(var(--b) * .24); height: calc(var(--b) * .24); }
-  .fit-tools .manual { top: 10%; right: 10%; width: calc(var(--b) * .18); height: calc(var(--b) * .18); }
-  .fit-tools > .settings-btn.wide { width: auto; max-width: 100%; display: inline-flex; gap: calc(var(--b) * .25); padding: 0 calc(var(--b) * .4); }
-  .fit-tools .btn-label { font-size: calc(var(--b) * .36); }
-  /* The dashboard switch fills its block: taller block, larger button and name. */
-  .fit-board { width: 100%; height: 100%; align-self: stretch; display: flex; align-items: center; --bh: clamp(28px, 74cqh, 64px); }
+  .fit-tools > .logout.armed { width: auto; padding: 0 10px; font-size: 13px; }
+  .fit-tools > .settings-btn.wide { width: auto; max-width: 100%; display: inline-flex; gap: 8px; padding: 0 12px; }
+  /* Too narrow for the name: only the symbol. */
+  @container (max-width: 150px) {
+    .fit-tools > .settings-btn.wide { width: var(--b); padding: 0; justify-content: center; }
+    .settings-btn.wide .btn-label { display: none; }
+  }
+  .fit-board { width: 100%; max-width: 280px; height: var(--ctl); flex: none !important; margin: auto; align-self: center; display: flex; }
+  :global(.pcell.at-left) .fit-board { margin-left: 0; align-self: flex-start; }
+  :global(.pcell.at-right:not(.at-left)) .fit-board { margin-right: 0; align-self: flex-end; }
   .fit-board .boards { width: 100%; }
-  .fit-board .board-btn { width: 100%; height: var(--bh); font-size: calc(var(--bh) * .4); padding: 0 calc(var(--bh) * .4); gap: calc(var(--bh) * .2); justify-content: flex-start; }
-  .fit-board .caret { margin-left: auto; font-size: .7em; }
-  .arrangebar { position: sticky; top: 8px; z-index: 40; background: var(--surface-solid); border-color: var(--accent); }
-  .arrange-text { display: grid; gap: 2px; flex: 1 1 260px; min-width: 0; }
-  .arrange-text .muted { font-size: 12.5px; }
-  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--r-sm); overflow: hidden; }
-  .seg button { border: 0; border-radius: 0; }
-  .seg button.on { background: var(--accent); color: var(--on-accent, #fff); }
-  .editbar { display: flex; gap: 10px; align-items: center; padding: 10px 14px; font-size: 14px; flex-wrap: wrap; }
+  .fit-board .board-btn { width: 100%; height: 100%; min-height: 0; font-size: var(--ctl-font); padding: 0 12px; gap: 8px; justify-content: flex-start; border-radius: var(--r-sm); }
+  .fit-board .caret { margin-left: auto; }
+  .arrangebar { border-color: var(--accent); }
+  /* Both bars are one line of the same height, so the page does not jump between them. */
+  .editbar { position: sticky; top: 8px; z-index: 40; display: flex; gap: 8px; align-items: center; height: 52px; padding: 0 10px 0 16px; font-size: 14px; background: var(--surface-solid); }
+  .editbar button.small { flex: none; height: var(--h-s); padding-block: 0; }
+  .editbar button.small.icon { width: var(--h-s); padding: 0; }
+  .bar-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; margin-right: 8px; white-space: nowrap; }
+  .bar-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted); }
+  .menu-label.first { border: 0; margin: 0; }
+  .menu-note { margin: 0; padding: 4px 10px 6px; max-width: 260px; font-size: 12px; color: var(--muted); }
+  @media (max-width: 900px) { .wide-only, .bar-title > span { display: none; } }
+  @media (max-width: 640px) { .bar-hint { display: none; } }
   .group { display: grid; gap: 12px; }
   /* Jumped to from the search: a little room above, and the title lights up briefly. */
   .group, .locked { scroll-margin-top: 16px; }
@@ -1668,12 +1680,12 @@
   .page:has(.jumpbar) :is(.group, .locked) { scroll-margin-top: calc(var(--jump-h, 50px) + 16px); }
   .page.jb-sticky :is(.group, .locked) { scroll-margin-top: calc(var(--jump-h, 50px) + 16px); }
   /* Jump bar: sticks to the top while scrolling, the group you are in is marked.
-     Many groups wrap into more rows instead of being cut off. */
+     Always one row; many groups scroll sideways, the marked one stays in view. */
   .jumpbar { position: sticky; top: 0; z-index: 25; margin: -14px -8px -10px; padding: 8px; min-width: 0; }
   .jumpbar::before { content: ''; position: absolute; inset: 0; border-radius: var(--radius); background: color-mix(in srgb, var(--surface-solid) 82%, transparent); backdrop-filter: blur(12px); opacity: 0; transition: opacity .2s; pointer-events: none; }
   .jumpbar.stuck::before { opacity: 1; }
-  .jump-chips { position: relative; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-  .jump-chip { flex: none; padding: 5px 13px; font-size: 13px; border-radius: 999px; background: var(--surface); backdrop-filter: blur(10px); border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+  .jump-chips { position: relative; display: flex; gap: 4px; justify-content: safe center; overflow-x: auto; scrollbar-width: none; }
+  .jump-chip { flex: none; height: 32px; min-height: 0; padding: 0 12px; font-size: 13px; border-radius: var(--r-xs); background: var(--surface); backdrop-filter: blur(10px); border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
   .jump-chip:hover { color: var(--text); border-color: var(--border-strong); }
   .jump-chip.on { background: color-mix(in srgb, var(--accent) 20%, var(--surface-solid)); border-color: var(--accent); color: var(--text); font-weight: 500; }
   /* Phone button and sheet; hidden on larger screens. */
@@ -1690,7 +1702,7 @@
   .locked.flash { border-color: var(--accent); }
   @keyframes flash { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
   .group-head { display: flex; align-items: center; gap: 8px; min-height: 30px; }
-  .group-head h2 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+  .group-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
   .group-tools { display: flex; gap: 2px; flex-wrap: wrap; }
   .vis { font-size: 12px; color: var(--muted); }
   .locked { display: flex; align-items: center; gap: 10px; padding: 10px 14px; flex-wrap: wrap; }
@@ -1739,7 +1751,7 @@
     .title-row { flex-wrap: nowrap; min-width: 0; gap: 8px; }
     h1 { font-size: clamp(18px, 6.2vw, 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
     .boards { min-width: 0; flex: 0 1 auto; }
-    .board-btn { max-width: 100%; min-width: 0; padding: 3px 8px; font-size: 12.5px; }
+    .board-btn { max-width: 100%; min-width: 0; padding: 0 8px; font-size: 13px; }
     .board-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .greet { font-size: 12.5px; }
     .when { white-space: normal; }
