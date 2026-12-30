@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   import { onDestroy, onMount } from 'svelte';
   import { get } from './api.js';
   import { t, locale } from './i18n.svelte.js';
@@ -364,9 +365,9 @@
     </div>
   {/if}
   <div class="row">
-    <button class="ghost small" class:on={panel} onclick={() => (panel = !panel)} aria-expanded={panel}>⚙ {t('Anzeige')}</button>
+    <button class="ghost small" class:on={panel} onclick={() => (panel = !panel)} aria-expanded={panel}><Sym n="regler" /> {t('Anzeige')}</button>
     <button class="ghost small" onclick={toggleFullscreen}>{fullscreen ? '⤡' : '⛶'} {t('Vollbild')}</button>
-    <button class="ghost small" onclick={onExit}>✕ {t('Beenden')}</button>
+    <button class="ghost small" onclick={onExit}><Sym n="kreuz" /> {t('Beenden')}</button>
   </div>
 </div>
 

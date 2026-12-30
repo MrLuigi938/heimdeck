@@ -59,11 +59,11 @@ export function checkAlerts(status, tiles) {
     const name = (id) => tiles.find((x) => String(x.id) === id)?.name || '?';
     const where = (kind) => (kind === 'ext' ? ' (' + t('öffentliche Adresse') + ')' : '');
     for (const [key, kind] of now) {
-      if (!known.has(key)) show('🔴 ' + t('{name} ist nicht erreichbar', { name: name(key.split(':')[0]) }) + where(kind), '', key);
+      if (!known.has(key)) show(t('{name} ist nicht erreichbar', { name: name(key.split(':')[0]) }) + where(kind), '', key);
     }
     for (const [key, kind] of known) {
       // Only when it is still checked: a deleted or locked tile did not recover.
-      if (!now.has(key) && status?.[key.split(':')[0]]) show('✅ ' + t('{name} ist wieder erreichbar', { name: name(key.split(':')[0]) }) + where(kind), '', key);
+      if (!now.has(key) && status?.[key.split(':')[0]]) show(t('{name} ist wieder erreichbar', { name: name(key.split(':')[0]) }) + where(kind), '', key);
     }
   }
   known = now;

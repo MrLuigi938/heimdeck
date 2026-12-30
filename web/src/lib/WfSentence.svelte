@@ -1,9 +1,10 @@
 <script>
+  import Sym from './Sym.svelte';
   // The simple view: the workflow as one sentence of chips – "When … and only
   // if … then … → …". A tap on a chip opens it right below the sentence;
   // the dashed chips add a part. Same data as the flow and the list.
   import { t } from './i18n.svelte.js';
-  import { blankTrigger, blankCond, blankStep, triggerText, triggerIcon, condText, stepText } from './workflow.js';
+  import { blankTrigger, blankCond, blankStep, triggerText, triggerIcon, stepIcon, condText, stepText } from './workflow.js';
   import WfTrigger from './WfTrigger.svelte';
   import WfCond from './WfCond.svelte';
   import WfStep from './WfStep.svelte';
@@ -63,11 +64,11 @@
 {#snippet stepChip(s, at)}
   <button class="chip {tone(s)}" class:sel={same(sel, at)} onclick={() => pick(at)}>
     {#if s.kind === 'notify' && s.text}
-      ✉ <span class="msg">„{#each parts(s.text) as p, k (k)}{#if p.startsWith('{')}<span class="blk">{p.slice(1, -1)}</span>{:else}{p}{/if}{/each}“</span>{#if s.report} + 📋{/if}{#if s.camera} + 📹{/if}
+      <Sym n="brief" /> <span class="msg">„{#each parts(s.text) as p, k (k)}{#if p.startsWith('{')}<span class="blk">{p.slice(1, -1)}</span>{:else}{p}{/if}{/each}“</span>{#if s.report} + <Sym n="liste" />{/if}{#if s.camera} + <Sym n="video" />{/if}
     {:else if s.kind === 'if'}
-      ❓ {t('wenn')} {condText(s.if || {}, tiles)}
+      <Sym n="zweig" /> {t('wenn')} {condText(s.if || {}, tiles)}
     {:else}
-      {stepText(s, tiles, scenes)}
+      <Sym n={stepIcon(s)} /> {stepText(s, tiles, scenes)}
     {/if}
   </button>
 {/snippet}
@@ -101,7 +102,7 @@
     <span class="w">{t('Wenn')}</span>
     {#each wf.triggers as tr, i (i)}
       {#if i > 0}<button class="joiner" onclick={() => (wf.all = !wf.all)} title={t('Zwischen „oder“ und „und“ wechseln')}>{wf.all ? t('und') : t('oder')}</button>{/if}
-      <button class="chip trig" class:sel={same(sel, { kind: 'trigger', i })} onclick={() => pick({ kind: 'trigger', i })}>{triggerIcon(tr.kind)} {triggerText(tr, tiles)}</button>
+      <button class="chip trig" class:sel={same(sel, { kind: 'trigger', i })} onclick={() => pick({ kind: 'trigger', i })}><Sym n={triggerIcon(tr.kind)} /> {triggerText(tr, tiles)}</button>
     {/each}
     {#if wf.triggers.length < 5}<button class="chip add" onclick={addTrigger}>{wf.all ? t('und …') : t('oder …')}</button>{/if}
   </div>
@@ -115,7 +116,7 @@
       <span class="w">{t('und nur wenn')}</span>
       {#each wf.conds as c, i (i)}
         {#if i > 0}<span class="w">{t('und')}</span>{/if}
-        <button class="chip cond" class:sel={same(sel, { kind: 'cond', i })} onclick={() => pick({ kind: 'cond', i })}>✔ {condText(c, tiles)}</button>
+        <button class="chip cond" class:sel={same(sel, { kind: 'cond', i })} onclick={() => pick({ kind: 'cond', i })}><Sym n="haken" /> {condText(c, tiles)}</button>
       {/each}
       {#if wf.conds.length < 5}<button class="chip add" onclick={addCond}>{t('und …')}</button>{/if}
     {:else}

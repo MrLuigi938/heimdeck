@@ -59,6 +59,7 @@
 </script>
 
 <script>
+  import Sym from './Sym.svelte';
   import { tick } from 'svelte';
   import { t } from './i18n.svelte.js';
 
@@ -305,7 +306,7 @@
           <!-- div, not button: themes style every button (gradients, frames) and would cover the block. -->
           <div class="handle" class:low={it.h <= 1} role="button" tabindex="0" aria-label={t('{name} verschieben (Pfeiltasten, mit Umschalt die Größe)', { name: b.label })}
             onpointerdown={(e) => start(e, it, 'move')} onpointermove={move} onpointerup={end} onpointercancel={cancel} onkeydown={(e) => key(e, it)}>
-            <span class="tag">{b.label}{#if tooSmall[b.id]}<span class="more" title={t('Die Kacheln brauchen mehr Platz als diese Höhe – auf der Seite wird die Gruppe so hoch, wie sie es braucht. Doppelklick auf die Ecke: Höhe an die Kacheln anpassen.')}> ↕</span>{/if}</span>
+            <span class="tag">{#if b.sym}<Sym n={b.sym} /> {/if}{b.label}{#if tooSmall[b.id]}<span class="more" title={t('Die Kacheln brauchen mehr Platz als diese Höhe – auf der Seite wird die Gruppe so hoch, wie sie es braucht. Doppelklick auf die Ecke: Höhe an die Kacheln anpassen.')}> <Sym n="hoehe" /></span>{/if}</span>
             {#if tools}
               <!-- A click on a button must not start dragging the block. -->
               <span class="tools" role="presentation" onpointerdown={(e) => e.stopPropagation()}>{@render tools(b)}</span>

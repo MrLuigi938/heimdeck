@@ -1,4 +1,5 @@
 <script>
+  import SymText from './SymText.svelte';
   import { t } from './i18n.svelte.js';
   import { focusTrap } from './focusTrap.js';
 
@@ -73,7 +74,7 @@
     style:top={rect ? `${place.top}px` : null} style:left={rect ? `${place.left}px` : null}>
     <div class="count">{i + 1} / {steps.length}</div>
     <h3 id="tour-title">{t(step.title)}</h3>
-    <p>{t(step.text)}</p>
+    <p><SymText text={t(step.text)} /></p>
     <div class="nav">
       {#if i < steps.length - 1}<button class="ghost" onclick={onDone}>{t('Beenden')}</button>{/if}
       <span class="grow"></span>

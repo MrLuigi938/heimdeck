@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   import { t } from './i18n.svelte.js';
 
   // A web page inside the tile. src follows home/away like the tile's link.
@@ -23,9 +24,9 @@
 
 {#if view?.blocked}
   <div class="blocked" class:fill>
-    <span>🚫 {t('Diese Seite lässt sich hier nicht anzeigen')}</span>
+    <span><Sym n="verboten" /> {t('Diese Seite lässt sich hier nicht anzeigen')}</span>
     <span class="why">{view.blocked}</span>
-    {#if src}<a class="button small" href={src} target={newTab ? '_blank' : undefined} rel="noopener noreferrer">↗ {t('In neuem Tab öffnen')}</a>{/if}
+    {#if src}<a class="button small" href={src} target={newTab ? '_blank' : undefined} rel="noopener noreferrer"><Sym n="aussen" /> {t('In neuem Tab öffnen')}</a>{/if}
   </div>
 {:else if src}
   {#if view?.hint}<div class="hint">{view.hint}</div>{/if}

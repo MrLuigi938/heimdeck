@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   // The canvas of the large editor: the workflow from left to right as blocks
   // with curved connections – triggers, how they are joined, conditions,
   // steps, "if" splitting into yes and no. Drag the background to move,
@@ -6,7 +7,7 @@
   // Blocks come from the side bar (a tap adds at the end, dragging one onto a
   // ＋ puts it in that place). The places are kept with the workflow.
   import { t } from './i18n.svelte.js';
-  import { blankTrigger, blankCond, blankStep, triggerText, triggerIcon, condText, stepText, hostOf } from './workflow.js';
+  import { blankTrigger, blankCond, blankStep, triggerText, triggerIcon, stepIcon, condText, stepText, hostOf } from './workflow.js';
   import WfTrigger from './WfTrigger.svelte';
   import WfCond from './WfCond.svelte';
   import WfStep from './WfStep.svelte';
@@ -41,12 +42,11 @@
   // ---- the drawing, worked out from the workflow ----
   const tone = (s) => (s.kind === 'wait' ? 'neutral' : s.kind === 'if' ? 'cond' : 'act');
   const kindName = (s) => ({ notify: t('Nachricht'), button: t('Knopf'), http: t('Adresse aufrufen'), scene: t('Szene'), wait: t('Warten'), if: t('Wenn … sonst') })[s.kind] || t('Schritt');
-  const stepIcon = (s) => ({ notify: '✉', button: '▶', http: '🌐', scene: '🎬', wait: '⏳', if: '❓' })[s.kind] || '•';
   const stepLabel = (s) => {
     if (s.kind === 'http') return (s.method || 'POST') + ' ' + (hostOf(s.url) || '…');
     if (s.kind === 'if') return condText(s.if || {}, tiles);
     if (s.kind === 'notify') return s.text || (s.report ? t('Lagebericht') : t('Nachricht'));
-    return stepText(s, tiles, scenes).replace(/^\S+\s/, '');
+    return stepText(s, tiles, scenes);
   };
 
   let graph = $derived.by(() => {
@@ -89,7 +89,7 @@
     // conditions, one after the other
     wf.conds.forEach((c, i) => {
       const held = on ? live.condList?.[i] : null;
-      nodes.push({ key: 'c' + i, sel: { kind: 'cond', i }, ...P(col, -H / 2), tone: 'cond', kind: t('Nur wenn'), icon: '✔', label: condText(c, tiles), mark: held === true ? 'ok' : held === false ? 'no' : '' });
+      nodes.push({ key: 'c' + i, sel: { kind: 'cond', i }, ...P(col, -H / 2), tone: 'cond', kind: t('Nur wenn'), icon: 'haken', label: condText(c, tiles), mark: held === true ? 'ok' : held === false ? 'no' : '' });
       for (const p of prev) edges.push({ from: p, to: 'c' + i });
       prev = ['c' + i];
       col++;
@@ -416,14 +416,14 @@
 
   // Blocks dragged from the side bar onto a ＋ or the canvas.
   const palette = [
-    { kind: 'trigger', icon: '⚡', label: t('Auslöser'), tone: 'trig' },
-    { kind: 'cond', icon: '✔', label: t('Bedingung'), tone: 'cond' },
-    { kind: 'notify', icon: '✉', label: t('Nachricht'), tone: 'act' },
-    { kind: 'button', icon: '▶', label: t('Knopf'), tone: 'act' },
-    { kind: 'http', icon: '🌐', label: t('Adresse'), tone: 'act' },
-    { kind: 'scene', icon: '🎬', label: t('Szene'), tone: 'act' },
-    { kind: 'wait', icon: '⏳', label: t('Warten'), tone: 'neutral' },
-    { kind: 'if', icon: '❓', label: t('Wenn … sonst'), tone: 'cond' },
+    { kind: 'trigger', icon: 'blitz', label: t('Auslöser'), tone: 'trig' },
+    { kind: 'cond', icon: 'haken', label: t('Bedingung'), tone: 'cond' },
+    { kind: 'notify', icon: 'brief', label: t('Nachricht'), tone: 'act' },
+    { kind: 'button', icon: 'abspielen', label: t('Knopf'), tone: 'act' },
+    { kind: 'http', icon: 'globus', label: t('Adresse'), tone: 'act' },
+    { kind: 'scene', icon: 'szene', label: t('Szene'), tone: 'act' },
+    { kind: 'wait', icon: 'sanduhr', label: t('Warten'), tone: 'neutral' },
+    { kind: 'if', icon: 'zweig', label: t('Wenn … sonst'), tone: 'cond' },
   ];
   let dragKind = $state('');
   function dropOn(e, at) {
@@ -477,9 +477,9 @@
         <button class="endnode" style="left: {nd.x}px; top: {nd.y}px" onpointerdown={(e) => downNode(e, nd)} onclick={(e) => keyOpen(e, nd)} ondragover={(ev) => ev.preventDefault()} ondrop={(ev) => dropOn(ev, { i: wf.steps.length })} title={t('Schritt anhängen')} aria-label={t('Schritt anhängen')}>＋</button>
       {:else}
         <button class="node {nd.tone}" class:sel={same(sel, nd.sel)} class:dim={nd.dim} style="left: {nd.x}px; top: {nd.y}px; width: {W}px; height: {H}px" onpointerdown={(e) => downNode(e, nd)} onclick={(e) => keyOpen(e, nd)}>
-          <span class="kind">{nd.icon} {nd.kind}</span>
+          <span class="kind"><Sym n={nd.icon} /> {nd.kind}</span>
           <span class="label">{nd.label}</span>
-          {#if nd.mark}<span class="mark {nd.mark}">{nd.mark === 'ok' ? '✓' : '✕'}</span>{/if}
+          {#if nd.mark}<span class="mark {nd.mark}"><Sym n={nd.mark === 'ok' ? 'haken' : 'kreuz'} /></span>{/if}
         </button>
       {/if}
     {/each}
@@ -489,7 +489,7 @@
     {#if !narrow}<span class="ptitle">{t('Bausteine')}</span>{/if}
     {#each palette as p (p.kind)}
       <button class="pitem {p.tone}" draggable="true" ondragstart={(e) => { e.dataTransfer.setData('text/x-wf', p.kind); dragKind = p.kind; }} ondragend={() => (dragKind = '')} onclick={() => add(p.kind)} title={p.label + ' – ' + t('Antippen: ans Ende – oder auf ein ＋ ziehen')} aria-label={p.label}>
-        <span>{p.icon}</span>{#if !narrow} {p.label}{/if}
+        <Sym n={p.icon} />{#if !narrow} {p.label}{/if}
       </button>
     {/each}
   </div>
@@ -501,8 +501,8 @@
     <!-- Narrow (a phone): symbols only, so the whole bar fits. -->
     <button class="small" onclick={fit} aria-label={t('Einpassen')} title={t('Einpassen')}>{narrow ? '⛶' : t('Einpassen')}</button>
     <button class="small" onclick={tidy} aria-label={t('Aufräumen')} title={t('Alle Bausteine wieder automatisch anordnen')}>{narrow ? '⇅' : t('Aufräumen')}</button>
-    <button class="small" onclick={undo} disabled={!past.length} aria-label={t('Rückgängig')} title={t('Rückgängig (Strg+Z)')}>↶</button>
-    <button class="small" onclick={redo} disabled={!future.length} aria-label={t('Wiederholen')} title={t('Wiederholen (Strg+Y)')}>↷</button>
+    <button class="small" onclick={undo} disabled={!past.length} aria-label={t('Rückgängig')} title={t('Rückgängig (Strg+Z)')}><Sym n="zurueck" /></button>
+    <button class="small" onclick={redo} disabled={!future.length} aria-label={t('Wiederholen')} title={t('Wiederholen (Strg+Y)')}><Sym n="wieder" /></button>
   </div>
 
   {#if mini && !narrow}
@@ -523,7 +523,7 @@
 
   {#if panel && small && !sel && !panelOpen}
     <button class="sheetbtn" onpointerdown={(e) => e.stopPropagation()} onclick={() => (panelOpen = true)}>
-      ⚙ {t('Workflow')}{#if live?.problem}&nbsp;· ✎{:else if live}&nbsp;· ✓{/if}
+      <Sym n="regler" /> {t('Workflow')}{#if live?.problem}&nbsp;· <Sym n="stift" />{:else if live}&nbsp;· <Sym n="haken" />{/if}
     </button>
   {/if}
   <aside class="inspector" class:sheet={small} class:open={sel || (panel && (!small || panelOpen))} onpointerdown={(e) => e.stopPropagation()} onwheel={(e) => e.stopPropagation()}>
@@ -532,7 +532,7 @@
         <strong>{title(sel)}</strong>
         <span class="grow"></span>
         {#if !(sel.kind === 'trigger' && wf.triggers.length < 2)}<button class="small" onclick={remove}>{t('Entfernen')}</button>{/if}
-        <button class="small ghost" onclick={() => (sel = null)} aria-label={t('Schließen')} title={t('Schließen')}>✕</button>
+        <button class="small ghost" onclick={() => (sel = null)} aria-label={t('Schließen')} title={t('Schließen')}><Sym n="kreuz" /></button>
       </div>
       {#if sel.kind === 'trigger' && wf.triggers[sel.i]}
         <WfTrigger bind:tr={wf.triggers[sel.i]} {tiles} {ai} />
@@ -545,7 +545,7 @@
       {/if}
     {:else if panel}
       <div class="ihead"><strong>{t('Workflow')}</strong><span class="grow"></span>
-        {#if small}<button class="small ghost" onclick={() => (panelOpen = false)} aria-label={t('Schließen')} title={t('Schließen')}>✕</button>
+        {#if small}<button class="small ghost" onclick={() => (panelOpen = false)} aria-label={t('Schließen')} title={t('Schließen')}><Sym n="kreuz" /></button>
         {:else}<span class="muted">{t('Tippe auf einen Baustein, um ihn zu bearbeiten')}</span>{/if}
       </div>
       {@render panel()}

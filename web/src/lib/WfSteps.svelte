@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   // The steps of a workflow as a list of blocks (list view); an "if" holds two
   // smaller lists, for "then" and "else".
   import { t } from './i18n.svelte.js';
@@ -22,7 +23,7 @@
         <span class="grow"></span>
         <button class="small ghost" onclick={() => move(i, -1)} disabled={i === 0} aria-label={t('Nach oben')} title={t('Nach oben')}>↑</button>
         <button class="small ghost" onclick={() => move(i, 1)} disabled={i === steps.length - 1} aria-label={t('Nach unten')} title={t('Nach unten')}>↓</button>
-        <button class="small ghost" onclick={() => steps.splice(i, 1)} aria-label={t('Entfernen')} title={t('Entfernen')}>✕</button>
+        <button class="small ghost" onclick={() => steps.splice(i, 1)} aria-label={t('Entfernen')} title={t('Entfernen')}><Sym n="kreuz" /></button>
       </div>
       <WfStep bind:step={steps[i]} {tiles} {scenes} {ai} {nested} />
       {#if s.kind === 'if'}

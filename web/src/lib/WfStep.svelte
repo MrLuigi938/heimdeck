@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   // One step of a workflow. An "if" shows its condition here; its two lists of
   // steps are drawn by the list or flow view.
   import { t, i18n } from './i18n.svelte.js';
@@ -59,12 +60,12 @@
 
 <div class="wf-fields">
   <select value={step.kind} onchange={(e) => changeKind(e.currentTarget.value)} aria-label={t('Schritt')}>
-    <option value="notify">✉ {t('Nachricht schicken')}</option>
-    <option value="button">▶ {t('Knopf einer Kachel drücken')}</option>
-    <option value="http">🌐 {t('Eine Adresse aufrufen')}</option>
-    <option value="scene">🎬 {t('Eine Szene starten')}</option>
-    <option value="wait">⏳ {t('Warten')}</option>
-    {#if !nested}<option value="if">❓ {t('Wenn … dann … sonst')}</option>{/if}
+    <option value="notify">{t('Nachricht schicken')}</option>
+    <option value="button">{t('Knopf einer Kachel drücken')}</option>
+    <option value="http">{t('Eine Adresse aufrufen')}</option>
+    <option value="scene">{t('Eine Szene starten')}</option>
+    <option value="wait">{t('Warten')}</option>
+    {#if !nested}<option value="if">{t('Wenn … dann … sonst')}</option>{/if}
   </select>
   {#if step.kind === 'notify'}
     <textarea bind:this={textEl} bind:value={step.text} rows="2" maxlength="1000" placeholder={t('Der Text der Nachricht – sie geht an deine Benachrichtigungs-Kanäle.')}></textarea>
@@ -83,8 +84,8 @@
       {/each}
     </select>
     {#if ai?.dashboard}
-      <label class="check"><input type="checkbox" bind:checked={step.report} /> 📋 {t('Lagebericht der KI anhängen')}</label>
-      <label class="check"><input type="checkbox" bind:checked={step.review} /> 📅 {t('Wochenrückblick der KI anhängen')}</label>
+      <label class="check"><input type="checkbox" bind:checked={step.report} /> <Sym n="liste" /> {t('Lagebericht der KI anhängen')}</label>
+      <label class="check"><input type="checkbox" bind:checked={step.review} /> <Sym n="kalender" /> {t('Wochenrückblick der KI anhängen')}</label>
     {/if}
     <div class="wf-row wf-channels" role="group" aria-label={t('Kanäle')}>
       <span class="help">{t('Senden an:')}</span>
@@ -95,7 +96,7 @@
     {#if cameras.length}
       <select bind:value={step.camera} aria-label={t('Kamerabild')}>
         <option value={0}>{t('ohne Kamerabild')}</option>
-        {#each cameras as x (x.id)}<option value={x.id}>📹 {t('Bild von {name} mitschicken (Telegram)', { name: x.name })}</option>{/each}
+        {#each cameras as x (x.id)}<option value={x.id}>{t('Bild von {name} mitschicken (Telegram)', { name: x.name })}</option>{/each}
       </select>
     {/if}
   {:else if step.kind === 'button'}
@@ -123,7 +124,7 @@
   {:else if step.kind === 'scene'}
     <select bind:value={step.scene} aria-label={t('Szene')}>
       <option value="">{t('Szene wählen …')}</option>
-      {#each scenes as sc (sc.id)}<option value={sc.id}>🎬 {sc.name}</option>{/each}
+      {#each scenes as sc (sc.id)}<option value={sc.id}>{sc.name}</option>{/each}
     </select>
     {#if !scenes.length}<span class="help">{t('Noch keine Szenen – lege zuerst eine Regel mit dem Auslöser „ich sie starte – eine Szene“ an.')}</span>{/if}
   {:else if step.kind === 'wait'}

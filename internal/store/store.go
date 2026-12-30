@@ -241,7 +241,7 @@ func (s *Store) ensureBoard() error {
 	var id int64
 	err := s.db.QueryRow(`SELECT id FROM boards ORDER BY position, id LIMIT 1`).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
-		res, err := s.db.Exec(`INSERT INTO boards (name, icon, position) VALUES ('Privat', '🏡', 0)`)
+		res, err := s.db.Exec(`INSERT INTO boards (name, icon, position) VALUES ('Privat', 'sym:haus', 0)`)
 		if err != nil {
 			return err
 		}

@@ -1,4 +1,7 @@
 <script>
+  import BoardIcon from './BoardIcon.svelte';
+  import SymText from './SymText.svelte';
+  import Sym from './Sym.svelte';
   import { get, post, put, del, setDebug } from './api.js';
   import { toast } from './toast.svelte.js';
   import Tile from './Tile.svelte';
@@ -806,7 +809,7 @@
       const minH = block.type === 'text' ? (w, colPx) => textRows(block.opt, block.style, w, colPx) : null;
       // A longer text is never squeezed into a single column.
       const min = block.type === 'text' && (block.opt.text || '').length > 30 ? { ...def.min, w: 2 } : def.min;
-      return { id, kind: 'info', label: `${def.icon} ${t(def.name)}`, size: def.size, min, minH, fixed: true, info: block };
+      return { id, kind: 'info', label: t(def.name), sym: def.icon, size: def.size, min, minH, fixed: true, info: block };
     }),
     ...boardGroups.filter(groupShown).map((g) => ({ id: 'g' + g.id, kind: 'group', label: g.name, size: { w: 12, h: 4 }, min: { w: 2, h: 2 }, group: g })),
   ].filter((b) => !hiddenParts.has(b.id) || (b.id === 'tools' && !settingsApart)));
@@ -1114,17 +1117,17 @@
     {#snippet boardSwitch()}
             <div class="boards">
               <button class="board-btn" onclick={() => (boardMenu = !boardMenu)} aria-expanded={boardMenu} title={t('Dashboard wechseln')}>
-                <span>{board?.icon || '▦'}</span><span class="board-name">{t(board?.name || '')}</span><span class="caret">▾</span>
+                <BoardIcon icon={board?.icon} /><span class="board-name">{t(board?.name || '')}</span><span class="caret"><Sym n="unten" /></span>
               </button>
               {#if boardMenu}
                 <div class="board-menu card" role="menu">
                   {#each ownBoards as b (b.id)}
-                    <button role="menuitem" class:on={b.id === board?.id} onclick={() => switchBoard(b.id)}>{b.icon || '▦'} {t(b.name)}</button>
+                    <button role="menuitem" class:on={b.id === board?.id} onclick={() => switchBoard(b.id)}><BoardIcon icon={b.icon} /> {t(b.name)}</button>
                   {/each}
                   {#if sharedBoards.length}
                     <div class="menu-label">{t('Mit dir geteilt')}</div>
                     {#each sharedBoards as b (b.id)}
-                      <button role="menuitem" class:on={b.id === board?.id} onclick={() => switchBoard(b.id)}>{b.icon || '▦'} {t(b.name)} <span class="menu-owner">· {b.owner}</span></button>
+                      <button role="menuitem" class:on={b.id === board?.id} onclick={() => switchBoard(b.id)}><BoardIcon icon={b.icon} /> {t(b.name)} <span class="menu-owner">· {b.owner}</span></button>
                     {/each}
                   {/if}
                 </div>
@@ -1147,39 +1150,39 @@
             title={`${local ? t('Zuhause: lokale Adressen werden geöffnet') : t('Unterwegs: öffentliche Adressen werden geöffnet')} (${network.override ? t('manuell gewählt') : t('automatisch erkannt')}) – ${t('klicken zum Umschalten')}`}>
             <!-- A line symbol like the other buttons (not an emoji); a dot in the corner when chosen by hand. -->
             {#if local}
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7" /><path d="M5 9v11h14V9" /><path d="M10 20v-6h4v6" /></svg>
+              <Sym n="haus" size={18} />
             {:else}
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18" /><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z" /></svg>
+              <Sym n="globus" size={18} />
             {/if}
             <span class="net-label">{local ? t('Zuhause') : t('Unterwegs')}</span>{#if network.override}<span class="manual" aria-hidden="true"></span>{/if}
           </button>
         {/if}
         {#if hasHidden}
           <button class="ghost icon" class:on={showHidden} title={showHidden ? t('Ausgeblendete Gruppen verbergen') : t('Ausgeblendete Gruppen anzeigen')} aria-label={t('Ausgeblendete Gruppen anzeigen')} onclick={toggleHidden}>
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+            <Sym n="auge" size={18} />
           </button>
         {/if}
         {#if (data.docker || data.proxmox) && !readOnly}
-          <button class="ghost icon" title={t('Dienste automatisch finden')} aria-label={t('Dienste automatisch finden')} onclick={() => (showDiscover = true)}>{data.docker ? '🐳' : '🔍'}</button>
+          <button class="ghost icon" title={t('Dienste automatisch finden')} aria-label={t('Dienste automatisch finden')} onclick={() => (showDiscover = true)}><Sym n={data.docker ? 'container' : 'suche'} /></button>
         {/if}
         {#if !readOnly}
           <button class="ghost icon" data-tour="edit" class:on={editMode} title={t('Anordnen & bearbeiten')} aria-label={t('Anordnen & bearbeiten')} onclick={() => (editMode = !editMode)}>
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+            <Sym n="stift" size={18} />
           </button>
         {/if}
         <button class="ghost icon logout" class:armed={logoutArmed} onclick={logoutClick}
           title={logoutArmed ? t('Zum Abmelden nochmal klicken') : t('Abmelden')} aria-label={logoutArmed ? t('Zum Abmelden nochmal klicken') : t('Abmelden')}>
           {#if logoutArmed}
-            <span class="logout-ask">{t('Abmelden?')}</span><span class="logout-check" aria-hidden="true">✓</span>
+            <span class="logout-ask">{t('Abmelden?')}</span><span class="logout-check" aria-hidden="true"><Sym n="haken" /></span>
           {:else}
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></svg>
+            <Sym n="abmelden" size={18} />
           {/if}
         </button>
     {/snippet}
     {#snippet settingsButton(wide)}
         <button class="ghost settings-btn" data-tour="settings" class:icon={!wide} class:wide title={updateStale ? t('Update verfügbar') : t('Einstellungen')} aria-label={updateStale ? t('Einstellungen – Update verfügbar') : t('Einstellungen')} onclick={() => openSettings(updateStale ? 'info' : '')}>
           {#if updateStale}<span class="update-dot" aria-hidden="true"></span>{/if}
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
+          <Sym n="regler" size={18} />
           {#if wide}<span class="btn-label">{t('Einstellungen')}</span>{/if}
         </button>
     {/snippet}
@@ -1198,7 +1201,7 @@
         {@render settingsButton(false)}
       </div>
       {#if updateBubble}
-        <button class="update-bubble" onclick={() => { updateBubble = false; openSettings('info'); }}>⬆ {t('Update verfügbar')}</button>
+        <button class="update-bubble" onclick={() => { updateBubble = false; openSettings('info'); }}><Sym n="hochladen" /> {t('Update verfügbar')}</button>
       {/if}
     </header>
     {/if}
@@ -1215,7 +1218,7 @@
 
     {#each data.shareRequests || [] as s (s.boardId)}
       <div class="share-ask card">
-        <span class="share-icon" aria-hidden="true">{s.boardIcon || '▦'}</span>
+        <span class="share-icon" aria-hidden="true"><BoardIcon icon={s.boardIcon} /></span>
         <span><b>{t('{name} möchte das Dashboard „{board}“ mit dir teilen.', { name: s.owner, board: t(s.boardName) })}</b>
           <span class="muted">{s.actions ? t('Du könntest es ansehen und seine Knöpfe benutzen.') : t('Du könntest es ansehen, aber nichts verändern.')}</span></span>
         <span class="spacer"></span>
@@ -1226,7 +1229,7 @@
 
     {#each groupAsks as ask (ask.ownerId)}
       <div class="share-ask card">
-        <span class="share-icon" aria-hidden="true">👥</span>
+        <span class="share-icon" aria-hidden="true"><Sym n="menschen" /></span>
         <span><b>{ask.groups.length === 1
             ? t('{name} möchte die Gruppe „{group}“ mit dir teilen.', { name: ask.owner, group: ask.groups[0].groupName })
             : t('{name} möchte {n} Gruppen mit dir teilen: {groups}.', { name: ask.owner, n: ask.groups.length, groups: ask.groups.map((g) => g.groupName).join(', ') })}</b>
@@ -1239,16 +1242,16 @@
 
     {#if readOnly}
       <div class="shared-note on-bg" title={t('Geteilte Dashboards kann nur ihr Besitzer ändern.')}>
-        👁 {t('Geteilt von {name}', { name: board.owner })} · {board.canAct ? t('ansehen und Knöpfe benutzen') : t('nur ansehen')}
+        <Sym n="auge" /> {t('Geteilt von {name}', { name: board.owner })} · {board.canAct ? t('ansehen und Knöpfe benutzen') : t('nur ansehen')}
       </div>
     {/if}
 
     {#if editMode}
       <div class="editbar card">
-        <span>✎ {t('Bearbeitungsmodus: Kacheln per Drag & Drop verschieben, anklicken zum Bearbeiten.')}</span>
+        <span><Sym n="stift" /> {t('Bearbeitungsmodus: Kacheln per Drag & Drop verschieben, anklicken zum Bearbeiten.')}</span>
         <span class="spacer"></span>
         {#if device !== 'phone' && allTiles.length}
-          <button class="small" onclick={startArrange} title={t('Titel, Suche, Knöpfe und Gruppen frei auf der Seite anordnen')}>▦ {t('Seite anordnen')}</button>
+          <button class="small" onclick={startArrange} title={t('Titel, Suche, Knöpfe und Gruppen frei auf der Seite anordnen')}><Sym n="kacheln" /> {t('Seite anordnen')}</button>
         {/if}
         <button class="small" onclick={addGroup}>+ {t('Gruppe')}</button>
         <button class="small primary" onclick={() => (editMode = false)}>{t('Fertig')}</button>
@@ -1257,7 +1260,7 @@
 
     {#if arranging && draft}
       <div class="editbar arrangebar card">
-        <span class="arrange-text">▦ {t('Seite anordnen: Teile ziehen, über die Ecke unten rechts die Größe ändern.')}
+        <span class="arrange-text"><Sym n="kacheln" /> {t('Seite anordnen: Teile ziehen, über die Ecke unten rechts die Größe ändern.')}
           <span class="muted">{device === 'tablet' ? t('Gilt für Tablets und kleinere Fenster.') : t('Gilt für große Bildschirme; Handys ordnen automatisch, in dieser Reihenfolge.')}</span>
           {#if draft.scope === 'all' && draft.hadOwn}<span class="muted">{t('Beim Speichern verliert dieses Dashboard sein eigenes Layout.')}</span>{/if}
         </span>
@@ -1270,14 +1273,14 @@
           <button class="small" onclick={useForAll} title={t('Dieses Layout für alle Dashboards übernehmen')}>{t('Für alle übernehmen')}</button>
         {/if}
         <div class="seg" role="group" aria-label={t('Rückgängig und wiederholen')}>
-          <button class="small" onclick={() => stepTo(steps.undo())} disabled={!steps.canUndo} title="{t('Rückgängig')} (Strg+Z)" aria-label={t('Rückgängig')}>↶</button>
-          <button class="small" onclick={() => stepTo(steps.redo())} disabled={!steps.canRedo} title="{t('Wiederholen')} (Strg+Y)" aria-label={t('Wiederholen')}>↷</button>
+          <button class="small" onclick={() => stepTo(steps.undo())} disabled={!steps.canUndo} title="{t('Rückgängig')} (Strg+Z)" aria-label={t('Rückgängig')}><Sym n="zurueck" /></button>
+          <button class="small" onclick={() => stepTo(steps.redo())} disabled={!steps.canRedo} title="{t('Wiederholen')} (Strg+Y)" aria-label={t('Wiederholen')}><Sym n="wieder" /></button>
         </div>
-        <button class="small" onclick={() => (layoutDialog = true)} title={t('Fertige Seiten übernehmen, Layouts sichern und laden')}>▤ {t('Vorlagen')}</button>
+        <button class="small" onclick={() => (layoutDialog = true)} title={t('Fertige Seiten übernehmen, Layouts sichern und laden')}><Sym n="vorlage" /> {t('Vorlagen')}</button>
         <button class="small" onclick={() => (blockEdit = { id: '' })} title={t('Uhr, Wetter, Status, Termine, Text oder Countdown auf die Seite legen')}>+ {t('Block')}</button>
         {#if draft.layout.hidden?.length}
           <div class="hidden-parts">
-            <button class="small" onclick={() => (hiddenMenu = !hiddenMenu)} aria-expanded={hiddenMenu}>👁 {t('Ausgeblendet ({n})', { n: draft.layout.hidden.length })}</button>
+            <button class="small" onclick={() => (hiddenMenu = !hiddenMenu)} aria-expanded={hiddenMenu}><Sym n="auge" /> {t('Ausgeblendet ({n})', { n: draft.layout.hidden.length })}</button>
             {#if hiddenMenu}
               <div class="board-menu card" role="menu">
                 {#each draft.layout.hidden as id (id)}
@@ -1297,13 +1300,13 @@
       <div class="empty card"><p class="muted">{t('Auf diesem geteilten Dashboard gibt es noch nichts zu sehen.')}</p></div>
     {:else if allTiles.length === 0}
       <div class="empty card" data-tour="start">
-        <h2>{t("Los geht's")} 👋</h2>
+        <h2>{t("Los geht's")}</h2>
         <p class="muted">{admin ? t('Dein Dashboard ist noch leer. Füge deine Dienste hinzu – am schnellsten automatisch über Docker.') : t('Dein Dashboard ist noch leer. Füge deine Dienste als Kacheln hinzu.')}</p>
         <div class="row center">
-          {#if data.docker || data.proxmox}<button class="primary" onclick={() => (showDiscover = true)}>{data.docker ? '🐳' : '🔍'} {t('Dienste automatisch finden')}</button>{/if}
-          {#if admin && !data.proxmox}<button class:primary={!!data.proxmoxHint && !data.docker} onclick={connectProxmox}>🖥️ {t('Proxmox verbinden')}</button>{/if}
+          {#if data.docker || data.proxmox}<button class="primary" onclick={() => (showDiscover = true)}><Sym n={data.docker ? 'container' : 'suche'} /> {t('Dienste automatisch finden')}</button>{/if}
+          {#if admin && !data.proxmox}<button class:primary={!!data.proxmoxHint && !data.docker} onclick={connectProxmox}><Sym n="bildschirm" /> {t('Proxmox verbinden')}</button>{/if}
           <button class:primary={!data.docker} onclick={() => (editing = { groupId: boardGroups.find((g) => !g.locked)?.id })} disabled={!boardGroups.some((g) => !g.locked)}>+ {t('Kachel hinzufügen')}</button>
-          <label class="button">⇪ {t('Von Heimdall übernehmen')}<input type="file" accept="application/json,.json" onchange={async (e) => { if (await importFile(e.target.files[0], board?.id)) saved(); e.target.value = ''; }} hidden /></label>
+          <label class="button"><Sym n="hochladen" /> {t('Von Heimdall übernehmen')}<input type="file" accept="application/json,.json" onchange={async (e) => { if (await importFile(e.target.files[0], board?.id)) saved(); e.target.value = ''; }} hidden /></label>
         </div>
         <p class="help">{t('Heimdall: Einstellungen → Exportieren lädt eine HeimdallExport.json herunter. Bekannte Dienste werden samt API-Key als Live-Kachel übernommen, Tags werden zu Gruppen.')}</p>
         {#if data.proxmoxHint && !data.proxmox}
@@ -1330,7 +1333,7 @@
           {#if !settingsApart}
             {@render settingsButton(false)}
             {#if updateBubble}
-              <button class="update-bubble" onclick={() => { updateBubble = false; openSettings('info'); }}>⬆ {t('Update verfügbar')}</button>
+              <button class="update-bubble" onclick={() => { updateBubble = false; openSettings('info'); }}><Sym n="hochladen" /> {t('Update verfügbar')}</button>
             {/if}
           {/if}
         </div>
@@ -1338,7 +1341,7 @@
         <div class="tools on-bg pb fit-tools settings-block" use:fitTools={1}>
           {@render settingsButton(it.w >= 2)}
           {#if updateBubble}
-            <button class="update-bubble" onclick={() => { updateBubble = false; openSettings('info'); }}>⬆ {t('Update verfügbar')}</button>
+            <button class="update-bubble" onclick={() => { updateBubble = false; openSettings('info'); }}><Sym n="hochladen" /> {t('Update verfügbar')}</button>
           {/if}
         </div>
       {:else if b.kind === 'info' && b.info.type === 'jumpbar'}
@@ -1353,7 +1356,7 @@
     {#snippet groupBlock(group, gi)}
       {#if group.locked}
         <form class="locked card" id="group-{group.id}" class:flash={flashGroup === group.id} onsubmit={(e) => unlock(e, group)}>
-          <span class="lock-name">🔒 {group.name}</span>
+          <span class="lock-name"><Sym n="schloss" /> {group.name}</span>
           <span class="spacer"></span>
           <input type="password" placeholder={t('Passwort')} bind:value={unlockPw[group.id]} autocomplete="off" aria-label={t('Passwort für {name}', { name: group.name })}
             title={readOnly ? '' : t('Gruppenpasswort vergessen? Dein Anmelde-Passwort entsperrt die Gruppe auch – danach lässt sie sich löschen oder neu schützen.')} />
@@ -1364,9 +1367,9 @@
         <section class="group" data-tour="group" id="group-{group.id}" class:hidden-group={group.visibility === 'hidden'} class:flash={flashGroup === group.id} aria-label={group.name} ondragover={(e) => editMode && e.preventDefault()} ondrop={(e) => editMode && groupDrop(e, group)}>
           <div class="group-head">
             <h2 class="on-bg">{group.name}</h2>
-            {#if group.visibility === 'hidden'}<span class="vis on-bg" title={t('Ausgeblendete Gruppe')}>👁 {t('ausgeblendet')}</span>{/if}
+            {#if group.visibility === 'hidden'}<span class="vis on-bg" title={t('Ausgeblendete Gruppe')}><Sym n="auge" /> {t('ausgeblendet')}</span>{/if}
             {#if group.visibility === 'protected'}
-              <button class="ghost small vis on-bg" title={t('Gruppe wieder sperren')} onclick={() => lock(group)}>🔓 {t('sperren')}</button>
+              <button class="ghost small vis on-bg" title={t('Gruppe wieder sperren')} onclick={() => lock(group)}><Sym n="offen" /> {t('sperren')}</button>
             {/if}
             {#if editMode}
               <div class="group-tools on-bg">
@@ -1393,7 +1396,7 @@
           {:else}
             <div class="grid" class:uniform={isUniform(group)} class:compact={!!compactOf(group)}>
               {#if !group.tiles.length && !editMode}
-                <p class="empty-group on-bg">{t('Noch keine Kacheln – über ✎ oben rechts hinzufügen.')}</p>
+                <p class="empty-group on-bg"><SymText text={t('Noch keine Kacheln – über ✎ oben rechts hinzufügen.')} /></p>
               {/if}
               {#each group.tiles as tile (tile.id)}
                 <div class="slot" class:drop={dropTarget === tile.id && dragging !== tile.id} class:dragging={dragging === tile.id}>
@@ -1413,19 +1416,19 @@
     {#snippet blockTools(b)}
       {#if b.kind === 'info'}
         <div class="btool" role="button" tabindex="0" title={t('Block einstellen')} aria-label={t('{name} einstellen', { name: b.label })}
-          onclick={() => (blockEdit = { id: b.id })} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), (blockEdit = { id: b.id }))}>⚙</div>
+          onclick={() => (blockEdit = { id: b.id })} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), (blockEdit = { id: b.id }))}><Sym n="regler" /></div>
         <div class="btool" role="button" tabindex="0" title={t('Block entfernen')} aria-label={t('{name} entfernen', { name: b.label })}
-          onclick={() => removeBlock(b.id)} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), removeBlock(b.id))}>✕</div>
+          onclick={() => removeBlock(b.id)} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), removeBlock(b.id))}><Sym n="kreuz" /></div>
       {:else if b.id === 'settings'}
         <div class="btool" role="button" tabindex="0" title={t('Zu den Knöpfen legen')} aria-label={t('Einstellungen zu den Knöpfen legen')}
-          onclick={() => setSettingsApart(false)} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setSettingsApart(false))}>⇤</div>
+          onclick={() => setSettingsApart(false)} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setSettingsApart(false))}><Sym n="aussenrein" /></div>
       {:else if b.id === 'tools' && !settingsApart}
         <div class="btool" role="button" tabindex="0" title={t('Einstellungen als eigenen Block')} aria-label={t('Einstellungen als eigenen Block anordnen')}
-          onclick={() => setSettingsApart(true)} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setSettingsApart(true))}>⇥</div>
+          onclick={() => setSettingsApart(true)} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setSettingsApart(true))}><Sym n="ausgliedern" /></div>
       {:else if HIDEABLE.includes(b.id)}
         <div class="btool" role="button" tabindex="0" title={t('Ausblenden')} aria-label={t('{name} ausblenden', { name: b.label })}
           onclick={() => hidePart(b.id)} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), hidePart(b.id))}>
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18" /><path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.7 8.5 2 12 2 12s3.5 7 10 7a9.6 9.6 0 0 0 5.4-1.6" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>
+          <Sym n="augezu" size={14} />
         </div>
       {/if}
     {/snippet}
@@ -1450,7 +1453,7 @@
 
     {#if hiddenCount && !showHidden && !editMode}
       <button class="hidden-hint on-bg" onclick={toggleHidden}>
-        👁 {hiddenCount === 1 ? t('1 ausgeblendete Gruppe – anzeigen') : t('{n} ausgeblendete Gruppen – anzeigen', { n: hiddenCount })}
+        <Sym n="auge" /> {hiddenCount === 1 ? t('1 ausgeblendete Gruppe – anzeigen') : t('{n} ausgeblendete Gruppen – anzeigen', { n: hiddenCount })}
       </button>
     {/if}
 
@@ -1467,7 +1470,7 @@
   {#if showJumpButton && !display}
     <!-- Phones only (CSS): appears once you scrolled down, opens the groups from below. -->
     <button class="jump-fab" class:show={scrolledDown && !jumpSheet} onclick={() => (jumpSheet = true)} aria-label={t('Zu einer Gruppe springen')} title={t('Zu einer Gruppe springen')}>
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></svg>
+      <Sym n="liste" size={22} />
     </button>
     {#if jumpSheet}
       <div class="backdrop jump-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && (jumpSheet = false)}>

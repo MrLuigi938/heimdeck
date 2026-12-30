@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   import { t } from './i18n.svelte.js';
   import { focusTrap } from './focusTrap.js';
 
@@ -32,7 +33,7 @@
   <div class="modal card {size}" class:wide role="dialog" aria-modal="true" aria-label={title} use:focusTrap>
     <header>
       <h2>{title}</h2>
-      <button class="ghost icon" onclick={onClose} aria-label={t('Schließen')}>✕</button>
+      <button class="ghost icon" onclick={onClose} aria-label={t('Schließen')}><Sym n="kreuz" /></button>
     </header>
     <div class="body">{@render children()}</div>
     {#if footer}<footer>{@render footer()}</footer>{/if}

@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   import { t } from './i18n.svelte.js';
   import WeatherIcon from './WeatherIcon.svelte';
   import { slowMotion } from './slowMotion.js';
@@ -81,7 +82,7 @@
   {#if shape === 'small' && (w.say || w.high != null)}
     <div class="say">{w.say || `↑ ${r(w.high)} ↓ ${r(w.low)}`}</div>
   {/if}
-  {#if (shape === 'medium' || shape === 'large') && w.say}<div class="say">☂ {w.say}</div>{/if}
+  {#if (shape === 'medium' || shape === 'large') && w.say}<div class="say"><Sym n="schirm" /> {w.say}</div>{/if}
   {#if shape !== 'mini' && shape !== 'small' && curve}
     <div class="hours" bind:clientWidth={chartW}>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="chart" aria-hidden="true">

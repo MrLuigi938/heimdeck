@@ -1,4 +1,6 @@
 <script>
+  import SymText from './SymText.svelte';
+  import Sym from './Sym.svelte';
   import { t } from './i18n.svelte.js';
   import { confirmDialog } from './dialog.svelte.js';
   import Chart from './Chart.svelte';
@@ -74,7 +76,7 @@
       <div class="stats">
         {#each widget.stats as s}
           <div class="stat" title="{s.label}: {s.value}">
-            <div class="value {s.tone || ''}" style="--n:{[...String(s.value)].length}">{s.value}</div>
+            <div class="value {s.tone || ''}" style="--n:{[...String(s.value)].length}"><SymText text={s.value} /></div>
             <div class="label">{s.label}</div>
           </div>
         {/each}
@@ -89,7 +91,7 @@
 
     {#if alerts.length}
       <ul class="alerts" class:clamped={compact && !expanded}>
-        {#each alerts.slice(0, alerts.length - hiddenAlerts) as a}<li title={a}>⚠ {a}</li>{/each}
+        {#each alerts.slice(0, alerts.length - hiddenAlerts) as a}<li title={a}><Sym n="warnung" /> {a}</li>{/each}
       </ul>
     {/if}
 
@@ -114,13 +116,13 @@
             <div class="item-main">
               <div class="item-head">
                 {#if it.url}
-                  <a class="item-title" href={link(it.url)} target={newTab ? '_blank' : undefined} rel="noopener noreferrer" title={it.title}>{it.title}</a>
+                  <a class="item-title" href={link(it.url)} target={newTab ? '_blank' : undefined} rel="noopener noreferrer" title={it.title}><SymText text={it.title} /></a>
                 {:else}
-                  <span class="item-title" title={it.title}>{it.title}</span>
+                  <span class="item-title" title={it.title}><SymText text={it.title} /></span>
                 {/if}
-                {#if it.badge}<span class="badge">{it.badge}</span>{/if}
+                {#if it.badge}<span class="badge"><SymText text={it.badge} /></span>{/if}
               </div>
-              {#if it.subtitle}<div class="item-sub" title={it.subtitle}>{it.subtitle}</div>{/if}
+              {#if it.subtitle}<div class="item-sub" title={it.subtitle}><SymText text={it.subtitle} /></div>{/if}
               {#if it.progress != null}
                 <div class="bar"><div style="width:{it.progress}%"></div></div>
               {/if}
@@ -128,7 +130,7 @@
             {#if it.actions?.length && onAction}
               <div class="item-actions">
                 {#each it.actions as a}
-                  <button class="small {a.tone || ''}" disabled={busy === keyOf(a)} onclick={() => run(a)}>{a.label}</button>
+                  <button class="small {a.tone || ''}" disabled={busy === keyOf(a)} onclick={() => run(a)}><SymText text={a.label} /></button>
                 {/each}
               </div>
             {/if}
@@ -139,14 +141,14 @@
 
     {#if foldable}
       <button class="fold" onclick={() => (expanded = !expanded)} aria-expanded={expanded}>
-        {#if expanded}▴ {t('weniger anzeigen')}{:else}▾ {hiddenItems + hiddenAlerts > 0 ? t('{n} weitere anzeigen', { n: hiddenItems + hiddenAlerts }) : t('alles anzeigen')}{/if}
+        {#if expanded}<Sym n="oben" /> {t('weniger anzeigen')}{:else}<Sym n="unten" /> {hiddenItems + hiddenAlerts > 0 ? t('{n} weitere anzeigen', { n: hiddenItems + hiddenAlerts }) : t('alles anzeigen')}{/if}
       </button>
     {/if}
 
     {#if widget.actions?.length && onAction}
       <div class="row">
         {#each widget.actions as a}
-          <button class="small {a.tone || ''}" disabled={busy === keyOf(a)} onclick={() => run(a)}>{a.label}</button>
+          <button class="small {a.tone || ''}" disabled={busy === keyOf(a)} onclick={() => run(a)}><SymText text={a.label} /></button>
         {/each}
       </div>
     {/if}

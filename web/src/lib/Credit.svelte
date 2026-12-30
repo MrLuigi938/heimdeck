@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   import { t } from './i18n.svelte.js';
 
   // The quiet signature under the login box and at the bottom of every dashboard.
@@ -10,11 +11,11 @@
 
 <footer class="credit">
   <span class="on-bg">
-    {#if app}<b>Heimdeck</b>{#if shownVersion}<span class="version">{shownVersion}</span>{/if}{' · '}{/if}{t('Erdacht mit')} <span class="heart" aria-label={t('Liebe')}>♥</span> {t('von')} <a href="https://github.com/MrLuigi938" target="_blank" rel="noopener noreferrer">Luis Blum</a> · {t('gebaut mit KI')} ✨
+    {#if app}<b>Heimdeck</b>{#if shownVersion}<span class="version">{shownVersion}</span>{/if}{' · '}{/if}{t('Erdacht mit')} <span class="heart" aria-label={t('Liebe')}><Sym n="herz" /></span> {t('von')} <a href="https://github.com/MrLuigi938" target="_blank" rel="noopener noreferrer">Luis Blum</a> · {t('gebaut mit KI')} <Sym n="funke" />
   </span>
   {#if app && update}
     <a class="update on-bg" href={update.site || update.url} target="_blank" rel="noopener noreferrer" title={t('Was ist neu in {v}?', { v: update.version })}>
-      ⬆ {t('Version {v} ist da', { v: update.version })}
+      <Sym n="hochladen" /> {t('Version {v} ist da', { v: update.version })}
     </a>
   {/if}
 </footer>

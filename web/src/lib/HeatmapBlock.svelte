@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   import { get } from './api.js';
   import { t, locale, i18n } from './i18n.svelte.js';
 
@@ -68,7 +69,7 @@
 </script>
 
 {#if error || (data && !flat.length)}
-  <div class="hint">{error ? '⚠ ' + error : t('Noch keine Werte aufgezeichnet – die Heatmap füllt sich mit der Zeit.')}</div>
+  <div class="hint">{#if error}<span><Sym n="warnung" /> {error}</span>{:else}{t('Noch keine Werte aufgezeichnet – die Heatmap füllt sich mit der Zeit.')}{/if}</div>
 {:else if !data}
   <div class="hint">{t('Lade …')}</div>
 {:else}

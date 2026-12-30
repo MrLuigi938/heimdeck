@@ -56,6 +56,7 @@
 </script>
 
 <script>
+  import SymText from './SymText.svelte';
   import Tile from './Tile.svelte';
   import { t } from './i18n.svelte.js';
 
@@ -264,7 +265,7 @@
 <div class="fg" bind:clientWidth={width}>
 {#if flow}
 {#if editMode && tight && cols === COLS}
-  <p class="narrow-hint">{t('Freies Raster: Die Gruppe ist hier zu schmal – zum Anordnen breiter ziehen (▦ Seite anordnen).')}</p>
+  <p class="narrow-hint"><SymText text={t('Freies Raster: Die Gruppe ist hier zu schmal – zum Anordnen breiter ziehen (▦ Seite anordnen).')} /></p>
 {/if}
 <div class="flow" role="list">
   {#each ordered as tile (tile.id)}

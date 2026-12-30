@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   import { faviconUrl } from './api.js';
   import Icon from './Icon.svelte';
   import { tileHref, rewrite } from './network.svelte.js';
@@ -188,10 +189,10 @@
   <div class="win card" bind:this={win} role="dialog" aria-modal={!anchored} aria-label={t('Suche')}>
     {#if !anchored}
     <div class="top">
-      <svg class="glass" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      <span class="glass"><Sym n="suche" size={20} /></span>
       <input bind:this={field} bind:value={q} oninput={onInput} onkeydown={onKey} autocomplete="off" aria-label={t('Suche')}
         placeholder={hasSearchServices ? t('Suchen in Diensten, Filmen, Serien, Dokumenten …') : t('Dienste suchen oder im Web suchen …')} />
-      {#if q}<button class="clear" onclick={() => { q = ''; onInput(); field.focus(); }} aria-label={t('Suche leeren')}>✕</button>{/if}
+      {#if q}<button class="clear" onclick={() => { q = ''; onInput(); field.focus(); }} aria-label={t('Suche leeren')}><Sym n="kreuz" /></button>{/if}
       <button class="ghost close" onclick={onClose} aria-label={t('Schließen')}><kbd>Esc</kbd><span class="close-text">{t('Schließen')}</span></button>
     </div>
     {/if}
@@ -206,7 +207,7 @@
         {#if loading}<span class="loading">{t('Suche in deinen Diensten …')}</span>{/if}
         {#if ai}
           <span class="spacer"></span>
-          <button class="chip ai-chip" onclick={askAI} title={t('Shift+Enter')}>✨ {t('Frag {name}', { name: ai.label })}</button>
+          <button class="chip ai-chip" onclick={askAI} title={t('Shift+Enter')}><Sym n="funke" /> {t('Frag {name}', { name: ai.label })}</button>
         {/if}
       </div>
 
@@ -214,7 +215,7 @@
         <div class="list" bind:this={listEl}>
           {#if shortOffer}
             <button class="entry short" class:sel={!current} onclick={() => onShorten?.()}>
-              <span class="jump" aria-hidden="true">🔗</span>
+              <span class="jump" aria-hidden="true"><Sym n="kopplung" /></span>
               <span class="txt"><b>{t('Kurzlink erstellen mit {name}', { name: shortOffer })}</b><small>{pastedLink}</small></span>
             </button>
           {/if}
@@ -240,19 +241,19 @@
             </button>
           {/each}
           {#if searchError && !loading}
-            <p class="none err" role="alert">⚠ {t('Die Suche in deinen Diensten ist fehlgeschlagen')}: {searchError}</p>
+            <p class="none err" role="alert"><Sym n="warnung" /> {t('Die Suche in deinen Diensten ist fehlgeschlagen')}: {searchError}</p>
           {:else if !visible.length && !loading && !shortOffer}
             <p class="empty">{t('Keine Treffer.')}</p>
           {/if}
           {#if !loading && noHits.length}
             <p class="none">{t('Keine Treffer in')}: {noHits.join(', ')}</p>
           {/if}
-          <button class="entry web" class:sel={!current && !shortOffer} onclick={webSearch}>🌐 {t('Im Web suchen: „{q}“', { q: parsed.term || q.trim() })}</button>
+          <button class="entry web" class:sel={!current && !shortOffer} onclick={webSearch}><Sym n="globus" /> {t('Im Web suchen: „{q}“', { q: parsed.term || q.trim() })}</button>
         </div>
 
         <div class="preview" class:open={sheet}>
           {#if current}
-            <button class="ghost sheet-close" onclick={() => (sheet = false)} aria-label={t('Schließen')}>✕</button>
+            <button class="ghost sheet-close" onclick={() => (sheet = false)} aria-label={t('Schließen')}><Sym n="kreuz" /></button>
             {#if current.kind === 'tile'}
               <div class="p-icon"><Icon icon={current.tile.icon} name={current.tile.name} favicon={faviconUrl(current.tile)} size={64} /></div>
               <h3>{current.tile.name}</h3>
@@ -283,9 +284,9 @@
           {:else}
             <div class="hint">
               {#if shortOffer}
-                <p>🔗 {t('Enter macht daraus einen Kurzlink – mit allen Einstellungen von {name}.', { name: shortOffer })}</p>
+                <p><Sym n="kopplung" /> {t('Enter macht daraus einen Kurzlink – mit allen Einstellungen von {name}.', { name: shortOffer })}</p>
               {:else}
-                <p>🌐 {t('Enter sucht im Web nach „{q}“.', { q: parsed.term || q.trim() })}</p>
+                <p><Sym n="globus" /> {t('Enter sucht im Web nach „{q}“.', { q: parsed.term || q.trim() })}</p>
               {/if}
               <p class="muted small">{t('Mit ↑ ↓ oder der Maus einen Treffer auswählen – dann öffnet Enter ihn.')}</p>
             </div>
@@ -314,7 +315,7 @@
           <div class="sec">{t('Zuletzt gesucht')}</div>
           <div class="recent">
             {#each recent as r (r)}
-              <span class="rchip"><button class="chip" onclick={() => useRecent(r)}>{r}</button>{#if onForget}<button class="forget" onclick={() => onForget(r)} aria-label={t('„{q}“ aus dem Verlauf entfernen', { q: r })} title={t('Aus dem Verlauf entfernen')}>✕</button>{/if}</span>
+              <span class="rchip"><button class="chip" onclick={() => useRecent(r)}>{r}</button>{#if onForget}<button class="forget" onclick={() => onForget(r)} aria-label={t('„{q}“ aus dem Verlauf entfernen', { q: r })} title={t('Aus dem Verlauf entfernen')}><Sym n="kreuz" /></button>{/if}</span>
             {/each}
           </div>
         {/if}

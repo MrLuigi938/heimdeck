@@ -1,4 +1,6 @@
 <script>
+  import SymText from './SymText.svelte';
+  import Sym from './Sym.svelte';
   import { post, put, del } from './api.js';
   import { toast } from './toast.svelte.js';
   import Modal from './Modal.svelte';
@@ -297,10 +299,10 @@
               {#if d.hasWidget}<span class="tag">{t('Live-Daten')}</span>{/if}
             </button>
             {#if own}
-              <span class="own-badge" aria-hidden="true">✨ {t('Neu')}</span>
+              <span class="own-badge" aria-hidden="true"><Sym n="funke" /> {t('Neu')}</span>
               <div class="own-note" role="note">
                 <span>{t(own.note)}</span>
-                <a href={own.repo} target="_blank" rel="noopener noreferrer">{t('Auf GitHub ansehen')} ↗</a>
+                <a href={own.repo} target="_blank" rel="noopener noreferrer">{t('Auf GitHub ansehen')} <Sym n="aussen" /></a>
               </div>
             {/if}
           </div>
@@ -430,7 +432,7 @@
                 <input value={e.name} placeholder={knownNames[e.id] || t('Anzeigename (optional)')} aria-label={t('Anzeigename für {id}', { id: e.id })}
                   onchange={(ev) => setName(f.key, e.id, ev.currentTarget.value)} />
                 <span class="eid" title={e.id}>{e.id}</span>
-                <button type="button" class="ghost small" onclick={() => removeEntry(f.key, e.id)} aria-label={t('Entfernen')} title={t('Entfernen')}>✕</button>
+                <button type="button" class="ghost small" onclick={() => removeEntry(f.key, e.id)} aria-label={t('Entfernen')} title={t('Entfernen')}><Sym n="kreuz" /></button>
               </div>
             {/each}
           </div>
@@ -445,7 +447,7 @@
             <summary>
               {t('Live-Daten auswählen')}
               {#if hidden.length}<span class="muted">· {t('{n} ausgeblendet', { n: hidden.length })}</span>{/if}
-              {#if hidden.length !== form.hide.length}<span class="muted">· 📈 {form.hide.length - hidden.length}</span>{/if}
+              {#if hidden.length !== form.hide.length}<span class="muted">· <Sym n="verlauf" /> {form.hide.length - hidden.length}</span>{/if}
             </summary>
             {#if displayChoices.length}
               <div class="part-group">{t('Anzeige')}</div>
@@ -486,7 +488,7 @@
                   {#if !p.section && /^\s*[-+]?\d/.test(p.value || '') && form.integration !== 'datasource'}
                     <button type="button" class="ghost rec" class:on={recording(p.key)} aria-pressed={recording(p.key)}
                       title={recording(p.key) ? t('Verlauf wird aufgezeichnet – klicken zum Beenden') : t('Verlauf aufzeichnen: Heimdeck merkt sich den Wert alle 5 Minuten und zeigt ihn als Diagramm')}
-                      onclick={(e) => { e.preventDefault(); toggleRec(p.key); }}>📈</button>
+                      onclick={(e) => { e.preventDefault(); toggleRec(p.key); }}><Sym n="verlauf" /></button>
                   {/if}
                 </label>
               {/each}
@@ -507,18 +509,18 @@
         <label class="check indent"><input type="checkbox" bind:checked={form.monitorExternal} /> {t('Auch die öffentliche Adresse prüfen')}</label>
       {/if}
 
-      <button type="button" class="ghost small more" onclick={() => (advanced = !advanced)}>{advanced ? '▾' : '▸'} {t('Weitere Optionen')}</button>
+      <button type="button" class="ghost small more" onclick={() => (advanced = !advanced)}><Sym n={advanced ? 'unten' : 'rechts'} /> {t('Weitere Optionen')}</button>
       {#if advanced}
         <div class="advanced">
           <div class="grid2">
             <label class="field">
               <span>{t('Icon')}</span>
               <div class="row">
-                <Icon icon={form.icon} name={form.name} size={34} /><input bind:value={form.icon} placeholder={t('radarr, URL oder Emoji')} />
-                <button type="button" class="small" title={t('Eigenes Bild hochladen')} aria-label={t('Eigenes Bild hochladen')} disabled={iconUploading} onclick={() => iconFile.click()}>{iconUploading ? '…' : '⬆'}</button>
+                <Icon icon={form.icon} name={form.name} size={34} /><input bind:value={form.icon} placeholder={t('z. B. radarr oder eine Bild-Adresse')} />
+                <button type="button" class="small" title={t('Eigenes Bild hochladen')} aria-label={t('Eigenes Bild hochladen')} disabled={iconUploading} onclick={() => iconFile.click()}>{#if iconUploading}…{:else}<Sym n="hochladen" />{/if}</button>
                 <input type="file" accept="image/*" hidden bind:this={iconFile} onchange={uploadIcon} />
               </div>
-              <span class="help">{t('Name aus')} <a href="https://dashboardicons.com" target="_blank" rel="noopener noreferrer">dashboardicons.com</a>, {t('Bild-URL oder Emoji')} – {t('oder mit ⬆ ein eigenes Bild hochladen.')}</span>
+              <span class="help">{t('Name aus')} <a href="https://dashboardicons.com" target="_blank" rel="noopener noreferrer">dashboardicons.com</a>, {t('Bild-Adresse')} – <SymText text={t('oder mit ⬆ ein eigenes Bild hochladen.')} /></span>
             </label>
             <label class="field"><span>{t('Beschreibung')}</span><input bind:value={form.description} placeholder={t('z. B. Filme')} /></label>
           </div>
@@ -530,7 +532,7 @@
           <label class="check"><input type="checkbox" bind:checked={form.insecure} /> {t('Zertifikat nicht prüfen (selbstsignierte HTTPS-Zertifikate)')}</label>
           <!-- A side option, folded away: on phones the tile can open the service's app. -->
           <details class="setup app" open={!!(form.appAndroid || form.appIos)}>
-            <summary>📱 {t('Auf dem Handy die App öffnen')} <span class="muted">({t('optional')})</span></summary>
+            <summary><Sym n="handy" /> {t('Auf dem Handy die App öffnen')} <span class="muted">({t('optional')})</span></summary>
             <span class="help">{t('Auf dem Handy öffnet ein Tipp auf die Kachel dann die App statt der Webseite. Am Computer bleibt alles wie gehabt.')}</span>
             <label class="field">
               <span>Android</span>
@@ -547,12 +549,12 @@
                 {#each ANDROID_APPS as a (a.android)}<option value={a.android}>{a.name}</option>{/each}
               </datalist>
               {#if appTest === 'ok'}
-                <span class="help ok">✓ {t('Die App hat sich geöffnet.')}</span>
+                <span class="help ok"><Sym n="haken" /> {t('Die App hat sich geöffnet.')}</span>
               {:else if appTest === 'failed'}
                 <span class="help bad">{t('Die App hat sich nicht geöffnet. Entweder ist sie nicht installiert, der Paketname stimmt nicht – oder die App lässt sich nicht von einer Webseite aus öffnen. Dann öffnet die Kachel weiter die Webseite.')}</span>
               {/if}
               <span class="help">{t('Den Paketnamen der App eintragen – er steht in der Play-Store-Adresse hinter „id=“ (die ganze Adresse einfügen geht auch).')}</span>
-              <span class="help">⚠️ {t('Android lässt Webseiten nur Apps öffnen, die das erlauben – viele Apps tun das nicht. Dann öffnet die Kachel einfach weiter die Webseite; an Heimdeck liegt das nicht.')}{platform === 'android' ? ' ' + t('Mit „Testen“ siehst du sofort, ob es klappt.') : ' ' + t('Ob es klappt, kannst du im Editor auf dem Android-Handy mit „Testen“ prüfen.')}</span>
+              <span class="help"><Sym n="warnung" /> {t('Android lässt Webseiten nur Apps öffnen, die das erlauben – viele Apps tun das nicht. Dann öffnet die Kachel einfach weiter die Webseite; an Heimdeck liegt das nicht.')}{platform === 'android' ? ' ' + t('Mit „Testen“ siehst du sofort, ob es klappt.') : ' ' + t('Ob es klappt, kannst du im Editor auf dem Android-Handy mit „Testen“ prüfen.')}</span>
             </label>
             <label class="field">
               <span>iPhone / iPad</span>
@@ -573,10 +575,10 @@
       {#if test}
         <div class="test {test.ok ? 'pass' : 'fail'}">
           {#if test.ok}
-            ✓ {t('Verbindung erfolgreich')}{test.ms != null ? ` (${test.ms} ms)` : ''}
+            <Sym n="haken" /> {t('Verbindung erfolgreich')}{test.ms != null ? ` (${test.ms} ms)` : ''}
             {#if test.widget}<div class="preview"><Widget widget={test.widget} /></div>{/if}
           {:else}
-            ✕ {test.error}
+            <Sym n="kreuz" /> {test.error}
           {/if}
         </div>
       {/if}

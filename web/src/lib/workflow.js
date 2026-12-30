@@ -112,7 +112,8 @@ export function triggerText(tr, tiles) {
       return `${name} · ${tr.stat} ${opText(tr.op)} ${tr.value}` + (Number(tr.for) > 0 ? ' ' + t('seit {n} Min.', { n: tr.for }) : '');
   }
 }
-export const triggerIcon = (kind) => ({ time: '🕑', down: '🔴', up: '🟢', value: '📈', camera: '📹', webhook: '📨', ai: '🤖', item: '📋', manual: '🎬' })[kind] || '⚡';
+export const triggerIcon = (kind) => ({ time: 'uhr', down: 'fehler', up: 'gut', value: 'verlauf', camera: 'video', webhook: 'brief', ai: 'roboter', item: 'liste', manual: 'szene' })[kind] || 'blitz';
+export const stepIcon = (s) => ({ button: 'abspielen', http: 'globus', scene: 'szene', wait: 'sanduhr', if: 'zweig' })[s.kind] || (s.report ? 'liste' : s.review && !s.text ? 'kalender' : 'brief');
 
 export function condText(c, tiles) {
   const name = tileName(c, tiles);
@@ -124,17 +125,17 @@ export function condText(c, tiles) {
 export function stepText(s, tiles, scenes) {
   switch (s.kind) {
     case 'button':
-      return '▶ ' + (s.label || (tiles?.find((x) => x.id === Number(s.tile))?.actions.find((a) => a.id === s.action)?.label) || t('Knopf wählen …'));
+      return (s.label || (tiles?.find((x) => x.id === Number(s.tile))?.actions.find((a) => a.id === s.action)?.label) || t('Knopf wählen …'));
     case 'scene':
-      return '🎬 ' + (s.label || scenes?.find((x) => x.id === s.scene)?.name || t('Szene wählen …'));
+      return (s.label || scenes?.find((x) => x.id === s.scene)?.name || t('Szene wählen …'));
     case 'wait':
-      return '⏳ ' + t('{n} Min. warten', { n: s.minutes || 1 });
+      return t('{n} Min. warten', { n: s.minutes || 1 });
     case 'http':
-      return '🌐 ' + (s.method || 'POST') + ' ' + (hostOf(s.url) || t('Adresse …'));
+      return (s.method || 'POST') + ' ' + (hostOf(s.url) || t('Adresse …'));
     case 'if':
-      return '❓ ' + t('Wenn {cond}', { cond: condText(s.if || {}, tiles) });
+      return t('Wenn {cond}', { cond: condText(s.if || {}, tiles) });
     default:
-      return (s.report ? '📋 ' + t('Lagebericht') : s.review && !s.text ? '📅 ' + t('Wochenrückblick') : '✉ ' + (s.text || t('Nachricht'))) + (s.camera ? ' + 📹' : '');
+      return (s.report ? t('Lagebericht') : s.review && !s.text ? t('Wochenrückblick') : s.text || t('Nachricht')) + (s.camera ? ' + ' + t('Kamerabild') : '');
   }
 }
 

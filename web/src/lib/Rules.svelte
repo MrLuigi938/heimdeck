@@ -1,4 +1,6 @@
 <script>
+  import SymText from './SymText.svelte';
+  import Sym from './Sym.svelte';
   // Workflows: "when one of these happens – only if these hold – do these
   // steps". Heimdeck checks them every half minute and runs them with the
   // rights of this account. The editor shows a workflow as a list of blocks or
@@ -9,7 +11,7 @@
   import { t, i18n } from './i18n.svelte.js';
   import { confirmDialog } from './dialog.svelte.js';
   import { tick } from 'svelte';
-  import { blankWorkflow, blankTrigger, blankCond, editable, forSave, triggerText, triggerIcon, stepText, COOLDOWNS, cooldownName, DAYS, dayName } from './workflow.js';
+  import { blankWorkflow, blankTrigger, blankCond, editable, forSave, triggerText, triggerIcon, stepIcon, stepText, COOLDOWNS, cooldownName, DAYS, dayName } from './workflow.js';
   import WfTrigger from './WfTrigger.svelte';
   import WfCond from './WfCond.svelte';
   import WfSteps from './WfSteps.svelte';
@@ -320,11 +322,11 @@
       {#if live}
         <div class="live" class:wait={live.problem}>
           {#if live.problem}
-            <span>✎ {t('Noch nicht fertig:')} {live.problem}</span>
+            <span><Sym n="stift" /> {t('Noch nicht fertig:')} {live.problem}</span>
           {:else}
             <span class="muted">{t('Jetzt würde passieren:')}</span>
             {#if !live.conds}<span class="bad">{t('nichts – die Bedingungen gelten gerade nicht')}</span>{/if}
-            <span class="flowline">{live.lines.join('\n')}</span>
+            <span class="flowline"><SymText text={live.lines.join('\n')} /></span>
           {/if}
         </div>
       {/if}
@@ -357,7 +359,7 @@
           {editing.noAsk
             ? t('Der Knopf läuft sofort, ohne dass jemand bestätigt.')
             : telegram
-              ? t('Ein Knopf fragt auf dem Dashboard nach – der Workflow fragt dich deshalb in Telegram (✅ / Abbrechen) und wartet auf deine Antwort, bevor er ihn drückt.')
+              ? t('Ein Knopf fragt auf dem Dashboard nach – der Workflow fragt dich deshalb in Telegram (Ausführen / Abbrechen) und wartet auf deine Antwort, bevor er ihn drückt.')
               : t('Dieser Knopf fragt auf dem Dashboard nach. Die Regel fragt dafür in Telegram – richte unter Benachrichtigungen Telegram ein, sonst läuft der Knopf nicht.')}
         </span>
       {/if}
@@ -366,7 +368,7 @@
         <div class="dry">
           <strong>{t('Probelauf – so würde es jetzt laufen')}</strong>
           {#if !dry.conds}<span class="bad small">{t('Die Bedingungen gelten gerade nicht – ein Auslöser würde jetzt nichts starten.')}</span>{/if}
-          <ul>{#each dry.lines as l, i (i)}<li>{l}</li>{/each}</ul>
+          <ul>{#each dry.lines as l, i (i)}<li><SymText text={l} /></li>{/each}</ul>
         </div>
       {/if}
 {/snippet}
@@ -380,18 +382,18 @@
         <label class="switch" title={r.on ? t('Ausschalten') : t('Einschalten')}>
           <input type="checkbox" checked={r.on} onchange={(e) => toggle(r, e.currentTarget)} aria-label={t('Regel an')} />
         </label>
-        <strong class="name">{r.name}{#if running[r.id]} <span class="badge">⏳ {t('läuft')}</span>{/if}</strong>
+        <strong class="name">{r.name}{#if running[r.id]} <span class="badge"><Sym n="sanduhr" /> {t('läuft')}</span>{/if}</strong>
         <div class="body">
-          <span class="muted small">{r.triggers.map((x) => triggerIcon(x.kind) + ' ' + triggerText(x)).join(' · ' + (r.all ? t('und') : t('oder')) + ' ')}{values[r.id] ? ` · ${t('jetzt')}: ${values[r.id]}` : ''}</span>
-          {#if r.conds.length}<span class="muted small">✔ {r.conds.length === 1 ? t('1 Bedingung') : t('{n} Bedingungen', { n: r.conds.length })}</span>{/if}
-          <span class="small">{r.steps.map((s) => stepText(s)).join(' → ')}</span>
+          <span class="muted small">{#each r.triggers as x, i (i)}{#if i}{' · '}{r.all ? t('und') : t('oder')}{' '}{/if}<Sym n={triggerIcon(x.kind)} /> {triggerText(x)}{/each}{values[r.id] ? ` · ${t('jetzt')}: ${values[r.id]}` : ''}</span>
+          {#if r.conds.length}<span class="muted small"><Sym n="haken" /> {r.conds.length === 1 ? t('1 Bedingung') : t('{n} Bedingungen', { n: r.conds.length })}</span>{/if}
+          <span class="small">{#each r.steps as s, i (i)}{#if i}{' '}<Sym n="nachrechts" />{' '}{/if}<Sym n={stepIcon(s)} /> {stepText(s)}{/each}</span>
         </div>
         <div class="row actions">
-          <button class="small" onclick={() => start(r)} disabled={starting === r.id || !r.on && isManual(r)} title={t('Die Schritte jetzt ausführen – zählt als Bestätigung')}>{isManual(r) ? '🎬 ' + t('Starten') : '▶ ' + t('Jetzt')}</button>
+          <button class="small" onclick={() => start(r)} disabled={starting === r.id || !r.on && isManual(r)} title={t('Die Schritte jetzt ausführen – zählt als Bestätigung')}><Sym n={isManual(r) ? 'szene' : 'abspielen'} /> {isManual(r) ? t('Starten') : t('Jetzt')}</button>
           <button class="small" onclick={() => edit(r)}>{t('Bearbeiten')}</button>
           <button class="small ghost" onclick={() => duplicate(r)} title={t('Als neuen Workflow kopieren')}>⧉ {t('Kopieren')}</button>
           <button class="small ghost" onclick={() => share(r)} title={t('Als Datei herunterladen – zum Teilen oder für ein anderes Heimdeck')}>{t('⤓ Teilen')}</button>
-          <button class="small ghost" onclick={() => remove(r)} aria-label={t('Löschen')} title={t('Löschen')}>✕</button>
+          <button class="small ghost" onclick={() => remove(r)} aria-label={t('Löschen')} title={t('Löschen')}><Sym n="kreuz" /></button>
         </div>
       </div>
     {:else}
@@ -399,7 +401,7 @@
     {/each}
     <div class="row wrap">
       <button class="primary small" onclick={() => edit(null)} disabled={rules.length >= 50}>＋ {t('Neuer Workflow')}</button>
-      <button class="small" class:on={showTemplates} onclick={openTemplates} disabled={rules.length >= 50}>✨ {t('Aus Vorlage')}</button>
+      <button class="small" class:on={showTemplates} onclick={openTemplates} disabled={rules.length >= 50}><Sym n="funke" /> {t('Aus Vorlage')}</button>
       <button class="small" onclick={() => importInput.click()} disabled={rules.length >= 50} title={t('Eine geteilte Workflow-Datei übernehmen')}>⤒ {t('Importieren')}</button>
       <input type="file" accept="application/json,.json" bind:this={importInput} onchange={importFile} hidden />
     </div>
@@ -420,8 +422,8 @@
         {#each log.slice(0, 20) as e (e.at + e.rule + e.result)}
           <li class:bad={!e.ok}>
             <span class="muted">{when(e.at)}</span> <strong>{e.name}</strong>
-            {#if !e.ok}<span class="errbadge" title={t('Mindestens ein Schritt hat nicht geklappt – die Zeilen mit ⚠ sagen, welcher und warum.')}>⚠ {t('Fehler')}</span>{/if}
-            – {e.why}{e.why ? ': ' : ''}{e.result}
+            {#if !e.ok}<span class="errbadge" title={t('Mindestens ein Schritt hat nicht geklappt – die markierten Zeilen sagen, welcher und warum.')}><Sym n="warnung" /> {t('Fehler')}</span>{/if}
+            – <SymText text={(e.why ? e.why + ': ' : '') + e.result} />
           </li>
         {/each}
       </ul>
@@ -440,25 +442,25 @@
         <span class="grow"></span>
         {#if big}
           <!-- Large: only back to the small view – closing (and losing the changes) goes from there. -->
-          {#if ai && canvas}<button class="small ghost" class:on={aiOpen} onclick={() => (aiOpen = !aiOpen)}>✨ {t('Mit KI')}</button>{/if}
-          <button class="small" onclick={dryRun} disabled={dryBusy}>🧪 {t('Probelauf')}</button>
+          {#if ai && canvas}<button class="small ghost" class:on={aiOpen} onclick={() => (aiOpen = !aiOpen)}><Sym n="funke" /> {t('Mit KI')}</button>{/if}
+          <button class="small" onclick={dryRun} disabled={dryBusy}><Sym n="probe" /> {t('Probelauf')}</button>
           <button class="small primary" onclick={save} disabled={saving}>{t('Speichern')}</button>
           <button class="small" onclick={() => setBig(false)} title={t('Verkleinern (Esc)')}>⤡ {t('Verkleinern')}</button>
         {:else}
           <button class="small ghost" onclick={() => setBig(true)} title={t('Auf die ganze Seite vergrößern')}>⤢ {t('Vollbild')}</button>
-          <button class="small ghost icon" onclick={cancelEdit} aria-label={t('Schließen ohne Speichern')} title={t('Schließen ohne Speichern')}>✕</button>
+          <button class="small ghost icon" onclick={cancelEdit} aria-label={t('Schließen ohne Speichern')} title={t('Schließen ohne Speichern')}><Sym n="kreuz" /></button>
         {/if}
       </div>
 
       {#if ai && (!canvas || aiOpen)}
         <div class="ai">
-          <span>✨ {editing.id ? t('Mit KI ändern') : t('Mit KI beschreiben')}</span>
+          <span><Sym n="funke" /> {editing.id ? t('Mit KI ändern') : t('Mit KI beschreiben')}</span>
           <textarea bind:value={aiText} rows="2" maxlength="2000" placeholder={editing.id ? t('z. B. Schick mir zusätzlich das Kamerabild und warte vorher 5 Minuten') : t('z. B. Wenn der NAS über 90 % voll ist und niemand streamt, pausiere SABnzbd und schick mir eine Nachricht')}></textarea>
           <div class="row wrap">
             <button class="small" onclick={askAI} disabled={aiBusy || !aiText.trim()}>{aiBusy ? t('Die KI denkt …') : editing.id ? t('Ändern lassen') : t('Entwurf erstellen')}</button>
             <span class="help">{t('Der Entwurf ersetzt, was hier steht – gespeichert wird erst, wenn du speicherst.')}</span>
           </div>
-          {#if aiProblem}<span class="help bad">⚠ {aiProblem} {t('– bitte im Editor korrigieren.')}</span>{/if}
+          {#if aiProblem}<span class="help bad"><Sym n="warnung" /> {aiProblem} {t('– bitte im Editor korrigieren.')}</span>{/if}
         </div>
       {/if}
 
@@ -480,7 +482,7 @@
         </h4>
         {#each editing.triggers as tr, i (i)}
           <div class="block">
-            {#if editing.triggers.length > 1}<button class="small ghost x" onclick={() => editing.triggers.splice(i, 1)} aria-label={t('Entfernen')} title={t('Entfernen')}>✕</button>{/if}
+            {#if editing.triggers.length > 1}<button class="small ghost x" onclick={() => editing.triggers.splice(i, 1)} aria-label={t('Entfernen')} title={t('Entfernen')}><Sym n="kreuz" /></button>{/if}
             <WfTrigger bind:tr={editing.triggers[i]} tiles={tiles || []} {ai} />
           </div>
         {/each}
@@ -489,7 +491,7 @@
         <h4>{t('Nur wenn …')} <span class="sub">{t('alle müssen gelten – optional')}</span></h4>
         {#each editing.conds as c, i (i)}
           <div class="block">
-            <button class="small ghost x" onclick={() => editing.conds.splice(i, 1)} aria-label={t('Entfernen')} title={t('Entfernen')}>✕</button>
+            <button class="small ghost x" onclick={() => editing.conds.splice(i, 1)} aria-label={t('Entfernen')} title={t('Entfernen')}><Sym n="kreuz" /></button>
             <WfCond bind:cond={editing.conds[i]} tiles={tiles || []} />
           </div>
         {/each}
@@ -502,7 +504,7 @@
       {#if !canvas}{@render details()}{/if}
 
       <div class="row end wrap" class:hide={big}>
-        <button class="small" onclick={dryRun} disabled={dryBusy}>🧪 {t('Probelauf')}</button>
+        <button class="small" onclick={dryRun} disabled={dryBusy}><Sym n="probe" /> {t('Probelauf')}</button>
         <span class="grow"></span>
         <button class="small" onclick={cancelEdit}>{t('Abbrechen')}</button>
         <button class="small primary" onclick={save} disabled={saving}>{t('Speichern')}</button>

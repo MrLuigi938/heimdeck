@@ -1,4 +1,6 @@
 <script>
+  import SymText from './SymText.svelte';
+  import Sym from './Sym.svelte';
   // The AI that answers in the search window (admin only): any
   // OpenAI-compatible server – Ollama, LM Studio, LocalAI, OpenAI, OpenRouter …
   // The key is never sent back; an empty field keeps the stored one.
@@ -181,19 +183,19 @@
         <input type="password" bind:value={webKey} placeholder={keyStored ? t('gespeichert – leer lassen zum Behalten') : t('API-Schlüssel')} aria-label={t('API-Schlüssel')} autocomplete="new-password" oninput={() => (searxResult = null)} />
       {/if}
       {#if webMissing}<span class="help warn">{webMissing}</span>{/if}
-      {#if searxResult}<span class="help" class:ok={searxResult.ok} class:bad={!searxResult.ok}>{searxResult.text}</span>{/if}
+      {#if searxResult}<span class="help" class:ok={searxResult.ok} class:bad={!searxResult.ok}><SymText text={searxResult.text} /></span>{/if}
       <span class="help">{t(WEB_HELP[cfg.webSearch] || WEB_HELP.none)}</span>
     </div>
-    <label class="check"><input type="checkbox" bind:checked={cfg.dashboard} /> {t('Dashboard-Daten an die KI geben (📋 im Chat)')}</label>
+    <label class="check"><input type="checkbox" bind:checked={cfg.dashboard} /> <SymText text={t('Dashboard-Daten an die KI geben (📋 im Chat)')} /></label>
     {#if cfg.dashboard}
       <label class="check sub"><input type="checkbox" bind:checked={cfg.tools} /> {t('Die KI fragt selbst nach (Werkzeuge)')}</label>
       <span class="help sub">{t('Statt der ganzen Übersicht bekommt die KI Werkzeuge: Kacheln auflisten, eine Kachel lesen, in deinen Diensten suchen und Aktionen als Knopf vorschlagen – ausführen tut sie nie etwas, das macht nur ein Klick. Braucht ein Modell, das Werkzeuge (Function Calling) kann, z. B. die meisten bei OpenRouter oder Llama 3.1 / Qwen bei Ollama; sonst bekommt es automatisch die Übersicht.')}</span>
     {/if}
-    <span class="help">{t('Wer 📋 im Chat einschaltet, gibt der KI mit, was die eigenen Kacheln gerade zeigen – Werte, Listen, Warnungen und welche Dienste nicht erreichbar sind. Nur Kacheln, die die Person selbst sieht; nie Einstellungen oder Schlüssel.')}</span>
+    <span class="help"><SymText text={t('Wer 📋 im Chat einschaltet, gibt der KI mit, was die eigenen Kacheln gerade zeigen – Werte, Listen, Warnungen und welche Dienste nicht erreichbar sind. Nur Kacheln, die die Person selbst sieht; nie Einstellungen oder Schlüssel.')} /></span>
     <label class="check"><input type="checkbox" bind:checked={cfg.adminsOnly} /> {t('Nur Admins dürfen fragen')}</label>
     <span class="help">{t('Sinnvoll bei Cloud-Anbietern, die pro Anfrage kosten.')}</span>
     <label class="check"><input type="checkbox" bind:checked={cfg.insecure} /> {t('Zertifikat nicht prüfen (selbstsigniert)')}</label>
-    <p class="help">🔒 {t('Die KI sieht nur die Treffer, die die fragende Person ohnehin sieht. Knöpfe (Licht, Downloads …) führt sie nie aus. Bei Cloud-Anbietern verlassen die Treffer dein Zuhause – für maximale Privatsphäre ein lokales Modell nehmen.')}</p>
+    <p class="help"><Sym n="schloss" /> {t('Die KI sieht nur die Treffer, die die fragende Person ohnehin sieht. Knöpfe (Licht, Downloads …) führt sie nie aus. Bei Cloud-Anbietern verlassen die Treffer dein Zuhause – für maximale Privatsphäre ein lokales Modell nehmen.')}</p>
     <label class="check"><input type="checkbox" bind:checked={cfg.enabled} /> <b>{t('KI im Suchfenster einschalten')}</b></label>
   </form>
 {/if}

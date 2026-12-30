@@ -1,11 +1,12 @@
 <script>
+  import Sym from './Sym.svelte';
   import { t } from './i18n.svelte.js';
   // Shown in place of a page part that could not be loaded.
   let { message = '', onRetry } = $props();
 </script>
 
 <div class="load-error" role="alert">
-  <span>⚠ {t('Das ließ sich nicht laden')}: {message}</span>
+  <span><Sym n="warnung" /> {t('Das ließ sich nicht laden')}: {message}</span>
   <button type="button" class="small" onclick={onRetry}>{t('Erneut versuchen')}</button>
 </div>
 

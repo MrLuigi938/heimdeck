@@ -1,4 +1,6 @@
 <script>
+  import SymText from './SymText.svelte';
+  import Sym from './Sym.svelte';
   // The AI chat: write back and forth with the AI the admin set up, add files
   // (text, PDF, Word, pictures) for it to work with, switch web results on,
   // and save or copy what it writes. On the desktop either a large window
@@ -318,7 +320,7 @@
     }
   }
   const toolText = (x) =>
-    x.tool === 'list' ? t('Kacheln angesehen') : x.tool === 'read' ? t('{name} gelesen', { name: x.arg }) : x.tool === 'remember' ? '🧠 ' + t('gemerkt: {text}', { text: x.arg }) : t('gesucht: „{q}“', { q: x.arg });
+    x.tool === 'list' ? t('Kacheln angesehen') : x.tool === 'read' ? t('{name} gelesen', { name: x.arg }) : x.tool === 'remember' ? t('gemerkt: {text}', { text: x.arg }) : t('gesucht: „{q}“', { q: x.arg });
 
   // A proposed action runs only when clicked – through the tile's normal
   // action, with the same rights as its buttons on the dashboard.
@@ -388,7 +390,7 @@
   {#each chats as c (c.id)}
     <div class="chat-item" class:on={c.id === currentId}>
       <button class="ghost pick" onclick={() => openChat(c.id)} title={c.title}><span class="ct">{c.title || t('Neuer Chat')}</span><span class="muted cw">{when(c.at)}</span></button>
-      <button class="ghost del" onclick={() => removeChat(c.id)} aria-label={t('Chat löschen')} title={t('Chat löschen')}>✕</button>
+      <button class="ghost del" onclick={() => removeChat(c.id)} aria-label={t('Chat löschen')} title={t('Chat löschen')}><Sym n="kreuz" /></button>
     </div>
   {:else}
     <p class="muted small none">{t('Noch keine Chats.')}</p>
@@ -406,35 +408,35 @@
     {/if}
     <div class="main">
     <header class:compact={layout !== 'window' || narrow}>
-      <span class="title">✨ {ai.label}</span>
+      <span class="title"><Sym n="funke" /> {ai.label}</span>
       <span class="muted where">{ai.local ? t('läuft bei dir') : t('Cloud-Anbieter')}</span>
       <span class="spacer"></span>
       <div class="actions">
       {#if ai.dashboard}
-        <button class="small toggle" class:on={dash} aria-pressed={dash} onclick={toggleDash} title={t('Die KI bekommt mit, was deine Kacheln gerade zeigen')}>📋 {t('Dashboard')}</button>
+        <button class="small toggle" class:on={dash} aria-pressed={dash} onclick={toggleDash} title={t('Die KI bekommt mit, was deine Kacheln gerade zeigen')}><Sym n="liste" /> {t('Dashboard')}</button>
       {/if}
       {#if ai.web}
-        <button class="small toggle" class:on={web} aria-pressed={web} onclick={toggleWeb} title={t('Die KI bekommt Ergebnisse aus der Websuche dazu')}>🌐 {t('Web')}</button>
+        <button class="small toggle" class:on={web} aria-pressed={web} onclick={toggleWeb} title={t('Die KI bekommt Ergebnisse aus der Websuche dazu')}><Sym n="globus" /> {t('Web')}</button>
       {/if}
       {#if layout !== 'window' || narrow}
         <div class="hist">
-          <button class="small" class:on={history} onclick={() => (history = !history)} aria-expanded={history} title={t('Frühere Chats')}>🕘</button>
+          <button class="small" class:on={history} onclick={() => (history = !history)} aria-expanded={history} title={t('Frühere Chats')}><Sym n="uhr" /></button>
           {#if history}<div class="hist-menu card">{@render chatList()}</div>{/if}
         </div>
         <button class="small new" onclick={reset} disabled={!messages.length} title={t('Neuer Chat')} aria-label={t('Neuer Chat')}>＋<span class="new-label"> {t('Neuer Chat')}</span></button>
       {/if}
       </div>
-      <button class="ghost small close" onclick={onClose} aria-label={t('Schließen')}>✕</button>
+      <button class="ghost small close" onclick={onClose} aria-label={t('Schließen')}><Sym n="kreuz" /></button>
     </header>
 
     <div class="messages" bind:this={list}>
       {#if !messages.length}
         <div class="empty">
-          <p class="big">✨</p>
+          <p class="big"><Sym n="funke" /></p>
           <p>{t('Frag etwas – oder gib der KI eine Datei, die sie zusammenfassen, übersetzen oder umschreiben soll.')}</p>
-          <p class="muted small">{t('Dateien per 📎, Ziehen oder Einfügen. Text, Markdown, CSV, JSON, PDF, Word (.docx) und Bilder.')}{ai.web ? ' ' + t('🌐 holt Ergebnisse aus dem Web dazu.') : ''}</p>
+          <p class="muted small"><SymText text={t('Dateien per 📎, Ziehen oder Einfügen. Text, Markdown, CSV, JSON, PDF, Word (.docx) und Bilder.')} />{#if ai.web}{' '}<SymText text={t('🌐 holt Ergebnisse aus dem Web dazu.')} />{/if}</p>
           {#if ai.dashboard}
-            <p><button class="small" onclick={report} disabled={busy}>📋 {t('Lagebericht')}</button></p>
+            <p><button class="small" onclick={report} disabled={busy}><Sym n="liste" /> {t('Lagebericht')}</button></p>
           {/if}
         </div>
       {/if}
@@ -442,23 +444,23 @@
         {#if m.role === 'user'}
           <div class="msg user">
             {#if m.shown ?? m.text}<div class="bubble">{m.shown ?? m.text}</div>{/if}
-            {#if m.files?.length}<div class="file-chips">{#each m.files as f}<span class="badge">📄 {f}</span>{/each}</div>{/if}
+            {#if m.files?.length}<div class="file-chips">{#each m.files as f}<span class="badge"><Sym n="blatt" /> {f}</span>{/each}</div>{/if}
           </div>
         {:else}
           <div class="msg ai">
             {#if m.error}
               <p class="bad">{m.error}</p>
             {:else if !m.text}
-              {#if m.tools?.length}<p class="tools muted small">🔧 {m.tools.map(toolText).join(' · ')} …</p>{/if}
+              {#if m.tools?.length}<p class="tools muted small"><Sym n="werkzeug" /> {m.tools.map(toolText).join(' · ')} …</p>{/if}
               <p class="muted">{t('Denkt nach …')}</p>
             {:else}
-              {#if m.tools?.length}<p class="tools muted small">🔧 {m.tools.map(toolText).join(' · ')}</p>{/if}
+              {#if m.tools?.length}<p class="tools muted small"><Sym n="werkzeug" /> {m.tools.map(toolText).join(' · ')}</p>{/if}
               {#each renderMarkdown(m.text) as part}
                 {#if part.kind === 'code'}
                   <div class="code">
                     <div class="code-bar"><span>{part.lang || t('Text')}</span><span class="spacer"></span>
                       <button class="ghost small" onclick={() => copy(part.code)}>{t('Kopieren')}</button>
-                      <button class="ghost small" onclick={() => save(part.code, part.lang)}>⬇ {t('Speichern')}</button>
+                      <button class="ghost small" onclick={() => save(part.code, part.lang)}><Sym n="laden" /> {t('Speichern')}</button>
                     </div>
                     <pre><code>{part.code}</code></pre>
                   </div>
@@ -471,21 +473,21 @@
               <div class="proposals">
                 {#each m.actions as a}
                   <button class="small {a.tone === 'danger' ? 'danger' : 'primary'}" disabled={a.state === 'busy' || a.state === 'done'} title={a.reason} onclick={() => runAction(a)}>
-                    {a.state === 'done' ? '✓' : '▶'} {a.label} <span class="ptile">· {a.tile}</span>
+                    <Sym n={a.state === 'done' ? 'haken' : 'abspielen'} /> {a.label} <span class="ptile">· {a.tile}</span>
                   </button>
                 {/each}
               </div>
             {/if}
             {#if m.text && !(busy && i === messages.length - 1)}
               <div class="msg-actions">
-                {#if m.noTools}<span class="muted small" title={t('Dieses Modell kann keine Werkzeuge benutzen – es hat stattdessen die ganze Übersicht bekommen.')}>📋 {t('ohne Werkzeuge')}</span>{/if}
-                {#if m.dash}<span class="muted small">{t('📋 {n} Kacheln als Kontext', { n: m.dash })}</span>{/if}
-                {#if m.web}<span class="muted small">🌐 {t('{n} Web-Ergebnisse', { n: m.web })}</span>{/if}
-                {#if m.webVia}<span class="muted small">🌐 {t('mit Websuche über {name}', { name: m.webVia })}</span>{/if}
-                {#if m.webError}<span class="web-error small">⚠ {t('Websuche:')} {m.webError}</span>{/if}
+                {#if m.noTools}<span class="muted small" title={t('Dieses Modell kann keine Werkzeuge benutzen – es hat stattdessen die ganze Übersicht bekommen.')}><Sym n="liste" /> {t('ohne Werkzeuge')}</span>{/if}
+                {#if m.dash}<span class="muted small"><SymText text={t('📋 {n} Kacheln als Kontext', { n: m.dash })} /></span>{/if}
+                {#if m.web}<span class="muted small"><Sym n="globus" /> {t('{n} Web-Ergebnisse', { n: m.web })}</span>{/if}
+                {#if m.webVia}<span class="muted small"><Sym n="globus" /> {t('mit Websuche über {name}', { name: m.webVia })}</span>{/if}
+                {#if m.webError}<span class="web-error small"><Sym n="warnung" /> {t('Websuche:')} {m.webError}</span>{/if}
                 <span class="spacer"></span>
                 <button class="ghost small" onclick={() => copy(m.text)}>{t('Kopieren')}</button>
-                <button class="ghost small" onclick={() => save(m.text)}>⬇ {t('Speichern')}</button>
+                <button class="ghost small" onclick={() => save(m.text)}><Sym n="laden" /> {t('Speichern')}</button>
               </div>
             {/if}
           </div>
@@ -497,12 +499,12 @@
       {#if files.length}
         <div class="file-chips">
           {#each files as f, i (i)}
-            <span class="badge">{f.kind === 'image' ? '🖼' : '📄'} {f.name}<button class="ghost x" onclick={() => files.splice(i, 1)} aria-label={t('Entfernen')}>✕</button></span>
+            <span class="badge"><Sym n={f.kind === 'image' ? 'bild' : 'blatt'} /> {f.name}<button class="ghost x" onclick={() => files.splice(i, 1)} aria-label={t('Entfernen')}><Sym n="kreuz" /></button></span>
           {/each}
         </div>
       {/if}
       <div class="compose">
-        <button class="ghost attach" onclick={() => picker.click()} title={t('Datei anhängen')} aria-label={t('Datei anhängen')}>📎</button>
+        <button class="ghost attach" onclick={() => picker.click()} title={t('Datei anhängen')} aria-label={t('Datei anhängen')}><Sym n="klammer" /></button>
         <input type="file" multiple hidden bind:this={picker} onchange={onPick} />
         <textarea bind:this={input} bind:value={text} onkeydown={onKey} onpaste={onPaste} rows="1" placeholder={t('Nachricht an {name} …', { name: ai.label })}></textarea>
         {#if busy}

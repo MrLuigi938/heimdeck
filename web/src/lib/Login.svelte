@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   import Credit from './Credit.svelte';
   import { get, post } from './api.js';
   import { t, i18n, setLang } from './i18n.svelte.js';
@@ -101,7 +102,7 @@
       <p class="bad">{t('Dieser Einladungslink ist ungültig oder abgelaufen')}. {t('Bitte frag nach einem neuen – oder melde dich an, falls du schon einen Zugang hast.')}</p>
     {/if}
     {#if showSso && ssoOnly}
-      <a class="button primary sso" href="/api/oidc/login">🔑 {t('Mit {name} anmelden', { name: sso })}</a>
+      <a class="button primary sso" href="/api/oidc/login"><Sym n="schluessel" /> {t('Mit {name} anmelden', { name: sso })}</a>
       {#if error}<p class="bad">{error}</p>{/if}
       <details class="fallback">
         <summary>{t('Mit Passwort anmelden (Notzugang für den Hauptadmin)')}</summary>
@@ -111,7 +112,7 @@
       {@render fields()}
       {#if showSso}
         <div class="or"><span>{t('oder')}</span></div>
-        <a class="button sso" href="/api/oidc/login">🔑 {t('Mit {name} anmelden', { name: sso })}</a>
+        <a class="button sso" href="/api/oidc/login"><Sym n="schluessel" /> {t('Mit {name} anmelden', { name: sso })}</a>
       {/if}
     {/if}
   </form>

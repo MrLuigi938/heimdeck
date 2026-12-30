@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   import { get, post } from './api.js';
   import { toast } from './toast.svelte.js';
   import Modal from './Modal.svelte';
@@ -58,7 +59,7 @@
 </script>
 
 <Modal title={t('Dienste automatisch finden')} {onClose} wide>
-  {#each warnings as w}<p class="bad small-warn">⚠ {w}</p>{/each}
+  {#each warnings as w}<p class="bad small-warn"><Sym n="warnung" /> {w}</p>{/each}
   {#if error}
     <p class="bad">{error}</p>
   {:else if !items}

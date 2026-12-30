@@ -1,4 +1,5 @@
 <script>
+  import SymText from './SymText.svelte';
   // One trigger of a workflow.
   import { t } from './i18n.svelte.js';
   import { DAYS, dayName, EVENTS, WATCH_EVERY, cooldownName } from './workflow.js';
@@ -19,15 +20,15 @@
 
 <div class="wf-fields">
   <select bind:value={tr.kind} aria-label={t('Auslöser')}>
-    <option value="time">🕑 {t('es eine bestimmte Uhrzeit ist')}</option>
-    <option value="down">🔴 {t('ein Dienst nicht mehr antwortet')}</option>
-    <option value="up">🟢 {t('ein Dienst wieder erreichbar ist')}</option>
-    <option value="value">📈 {t('ein Wert einer Kachel eine Grenze überschreitet')}</option>
-    <option value="item">📋 {t('in der Liste einer Kachel etwas Neues steht – oder etwas weg ist')}</option>
-    <option value="camera">📹 {t('eine Kamera ein Ereignis meldet')}</option>
-    <option value="webhook">📨 {t('eine Meldung an eine Webhook-Kachel kommt')}</option>
-    {#if ai?.dashboard || tr.kind === 'ai'}<option value="ai">🤖 {t('der KI-Wächter etwas bemerkt')}</option>{/if}
-    <option value="manual">🎬 {t('ich sie starte – eine Szene')}</option>
+    <option value="time">{t('es eine bestimmte Uhrzeit ist')}</option>
+    <option value="down">{t('ein Dienst nicht mehr antwortet')}</option>
+    <option value="up">{t('ein Dienst wieder erreichbar ist')}</option>
+    <option value="value">{t('ein Wert einer Kachel eine Grenze überschreitet')}</option>
+    <option value="item">{t('in der Liste einer Kachel etwas Neues steht – oder etwas weg ist')}</option>
+    <option value="camera">{t('eine Kamera ein Ereignis meldet')}</option>
+    <option value="webhook">{t('eine Meldung an eine Webhook-Kachel kommt')}</option>
+    {#if ai?.dashboard || tr.kind === 'ai'}<option value="ai">{t('der KI-Wächter etwas bemerkt')}</option>{/if}
+    <option value="manual">{t('ich sie starte – eine Szene')}</option>
   </select>
   {#if tr.kind === 'time'}
     <div class="wf-row">
@@ -38,7 +39,7 @@
     </div>
     <span class="help">{t('Ohne gewählten Tag: jeden Tag. Es gilt die Uhrzeit des Servers.')}</span>
   {:else if tr.kind === 'manual'}
-    <span class="help">{t('Eine Szene startest du hier mit 🎬 Starten, in Telegram mit /szene, mit einer Szenen-Kachel auf dem Dashboard oder aus einer anderen Regel. Dein Start zählt als Bestätigung ihrer Knöpfe.')}</span>
+    <span class="help"><SymText text={t('Eine Szene startest du hier mit 🎬 Starten, in Telegram mit /szene, mit einer Szenen-Kachel auf dem Dashboard oder aus einer anderen Regel. Dein Start zählt als Bestätigung ihrer Knöpfe.')} /></span>
   {:else if tr.kind === 'down' || tr.kind === 'up'}
     <div class="wf-row">
       <select bind:value={tr.tile} aria-label={t('Kachel')}>

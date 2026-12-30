@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   import { get, faviconUrl } from './api.js';
   import Icon from './Icon.svelte';
   import { t, locale } from './i18n.svelte.js';
@@ -96,7 +97,7 @@
 <section class="uptime">
   <div class="head">
     <button class="title on-bg" onclick={toggle} aria-expanded={prefs.open}>
-      <span class="chev">{prefs.open ? '▾' : '▸'}</span> {t('Verfügbarkeit')}
+      <span class="chev"><Sym n={prefs.open ? 'unten' : 'rechts'} /></span> {t('Verfügbarkeit')}
       {#if data && summary.total}
         <span class="sum {summary.down ? 'bad' : 'ok'}">
           {summary.down ? t('{n} gestört', { n: summary.down }) : t('alles erreichbar')}
@@ -111,7 +112,7 @@
     {/if}
     {#if onNotify}
       <button class="ghost icon bell on-bg" onclick={onNotify} title={t('Benachrichtigungen bei Ausfällen einrichten')} aria-label={t('Benachrichtigungen bei Ausfällen einrichten')}>
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
+        <Sym n="glocke" size={17} />
       </button>
     {/if}
   </div>
@@ -132,7 +133,7 @@
               <Icon icon={tile.icon} name={tile.name} favicon={faviconUrl(tile)} size={22} />
               <div class="names">
                 <div class="name">{tile.name}</div>
-                <div class="kind" title={r.url}>{r.kind === 'ext' ? '🌐 ' + t('Öffentlich') : '🏠 ' + t('Lokal')}</div>
+                <div class="kind" title={r.url}><Sym n={r.kind === 'ext' ? 'globus' : 'haus'} /> {r.kind === 'ext' ? t('Öffentlich') : t('Lokal')}</div>
               </div>
             </div>
             <div class="bar" style="--n:{r.buckets.length}">

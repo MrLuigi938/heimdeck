@@ -1,4 +1,6 @@
 <script>
+  import BoardIcon from './BoardIcon.svelte';
+  import Sym from './Sym.svelte';
   // Sharing dashboards: offer your own to other accounts (they have to accept;
   // they can look but not change anything, buttons only if you allow it), and
   // the dashboards others shared with you.
@@ -157,7 +159,7 @@
     <h3>{t('Mit dir geteilt')}</h3>
     {#each incoming as s (s.boardId)}
       <div class="share in" class:pending={!s.accepted}>
-        <span class="b-icon" aria-hidden="true">{s.boardIcon || '▦'}</span>
+        <span class="b-icon" aria-hidden="true"><BoardIcon icon={s.boardIcon} /></span>
         <div class="what">
           <b>{t(s.boardName)}</b>
           <span class="help">{t('von {name}', { name: s.owner })} · {s.accepted ? (s.actions ? t('ansehen und Knöpfe benutzen') : t('nur ansehen')) : t('wartet auf deine Zustimmung')}</span>
@@ -179,7 +181,7 @@
     {#if !incoming.length}<h3>{t('Mit dir geteilt')}</h3>{/if}
     {#each groupsIn as s (s.groupId)}
       <div class="share in" class:pending={!s.accepted}>
-        <span class="b-icon" aria-hidden="true">👥</span>
+        <span class="b-icon" aria-hidden="true"><Sym n="menschen" /></span>
         <div class="what">
           <b>{s.groupName}</b>
           <span class="help">{t('Gruppe von {name}', { name: s.owner })} · {s.accepted ? (s.actions ? t('ansehen und Knöpfe benutzen') : t('nur ansehen')) : t('wartet auf deine Zustimmung')}</span>
@@ -205,15 +207,15 @@
     {#each boards as b (b.id)}
       <div class="board">
         <div class="b-head">
-          <span class="b-icon" aria-hidden="true">{b.icon || '▦'}</span>
+          <span class="b-icon" aria-hidden="true"><BoardIcon icon={b.icon} /></span>
           <b>{t(b.name)}</b>
           <span class="spacer"></span>
           {#if groupsOf(b).length}
-            <button class="small" class:on={groupPick.board === b.id} onclick={() => openGroupPick(b)} aria-expanded={groupPick.board === b.id}>▦ {t('Gruppen teilen …')}</button>
+            <button class="small" class:on={groupPick.board === b.id} onclick={() => openGroupPick(b)} aria-expanded={groupPick.board === b.id}><Sym n="kacheln" /> {t('Gruppen teilen …')}</button>
           {/if}
           {#if notYet(b).length}
             <div class="pick">
-              <button class="small" onclick={() => (picking = picking === b.id ? 0 : b.id)} aria-expanded={picking === b.id}>👥 {t('Teilen mit …')}</button>
+              <button class="small" onclick={() => (picking = picking === b.id ? 0 : b.id)} aria-expanded={picking === b.id}><Sym n="menschen" /> {t('Teilen mit …')}</button>
               {#if picking === b.id}
                 <div class="menu card" role="menu">
                   {#each notYet(b) as p (p.id)}
@@ -246,11 +248,11 @@
           <div class="share">
             <span class="avatar" aria-hidden="true">{s.username.slice(0, 1).toUpperCase()}</span>
             <div class="what">
-              <b>{s.username} · ▦ {s.groupName}</b>
-              <span class="help">{s.accepted ? '✓ ' + t('angenommen') : '⏳ ' + t('wartet auf Zustimmung')}</span>
+              <b>{s.username} · <Sym n="kacheln" /> {s.groupName}</b>
+              <span class="help"><Sym n={s.accepted ? 'haken' : 'sanduhr'} /> {s.accepted ? t('angenommen') : t('wartet auf Zustimmung')}</span>
             </div>
             <label class="check small-check"><input type="checkbox" checked={s.actions} onchange={(e) => setGroupActions(s, e.currentTarget)} /> {t('darf Knöpfe benutzen')}</label>
-            <button class="small ghost" onclick={() => unshareGroup(s)} title={t('Freigabe beenden')} aria-label={t('Freigabe beenden')}>✕</button>
+            <button class="small ghost" onclick={() => unshareGroup(s)} title={t('Freigabe beenden')} aria-label={t('Freigabe beenden')}><Sym n="kreuz" /></button>
           </div>
         {/each}
         {#each sharesOf(b) as s (s.userId)}
@@ -258,10 +260,10 @@
             <span class="avatar" aria-hidden="true">{s.username.slice(0, 1).toUpperCase()}</span>
             <div class="what">
               <b>{s.username}</b>
-              <span class="help">{s.accepted ? '✓ ' + t('angenommen') : '⏳ ' + t('wartet auf Zustimmung')}</span>
+              <span class="help"><Sym n={s.accepted ? 'haken' : 'sanduhr'} /> {s.accepted ? t('angenommen') : t('wartet auf Zustimmung')}</span>
             </div>
             <label class="check small-check"><input type="checkbox" checked={s.actions} onchange={(e) => setActions(s, e.currentTarget)} /> {t('darf Knöpfe benutzen')}</label>
-            <button class="small ghost" onclick={() => unshare(s)} title={t('Freigabe beenden')} aria-label={t('Freigabe beenden')}>✕</button>
+            <button class="small ghost" onclick={() => unshare(s)} title={t('Freigabe beenden')} aria-label={t('Freigabe beenden')}><Sym n="kreuz" /></button>
           </div>
         {/each}
       </div>

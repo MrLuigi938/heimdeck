@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   import { get, post, faviconUrl } from './api.js';
   import { toast } from './toast.svelte.js';
   import Icon from './Icon.svelte';
@@ -284,11 +285,11 @@
 
 {#if shape === 'icon'}
 <button class="search-icon" data-tour="search" onclick={focus} title={t('Suche') + (shortcut ? ` ( ${shortcut} )` : '')} aria-label={t('Suche')}>
-  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+  <Sym n="suche" size={20} />
 </button>
 {:else}
 <div class="search" data-tour="search" class:wide={view === 'columns'} class:tall={shape === 'panel'} onfocusout={(e) => !e.currentTarget.contains(e.relatedTarget) && setTimeout(() => (open = false), 150)}>
-  <svg class="glass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+  <span class="glass"><Sym n="suche" size={18} /></span>
   <input
     bind:this={input}
     bind:value={q}
@@ -302,11 +303,11 @@
     class:with-ai={ai && onAskAI}
   />
   {#if ai && onAskAI}
-    <button class="ask-ai" class:shift={q && (view !== 'window' || anchored)} onclick={() => onAskAI(q.trim(), [])} title={t('KI-Chat öffnen')} aria-label={t('KI-Chat öffnen')}>✨</button>
+    <button class="ask-ai" class:shift={q && (view !== 'window' || anchored)} onclick={() => onAskAI(q.trim(), [])} title={t('KI-Chat öffnen')} aria-label={t('KI-Chat öffnen')}><Sym n="funke" /></button>
   {/if}
   {#if q && (view !== 'window' || anchored)}
     <button class="clear" onclick={() => reset({ focus: true })} aria-label={t('Suche leeren')} title={t('Suche leeren')}>
-      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      <Sym n="kreuz" size={14} />
     </button>
   {/if}
 
@@ -329,7 +330,7 @@
   {#if (open || shape === 'panel') && q.trim() && view === 'list'}
     <div class="panel card" class:inline={shape === 'panel'} tabindex="-1">
       {#if shortOffer}
-        <button class="hit short" onclick={shorten}><span class="jump" aria-hidden="true">🔗</span> <span class="grow">{t('Kurzlink erstellen mit {name}', { name: shortOffer })}<small>{pasted}</small></span><kbd>Enter</kbd></button>
+        <button class="hit short" onclick={shorten}><span class="jump" aria-hidden="true"><Sym n="kopplung" /></span> <span class="grow">{t('Kurzlink erstellen mit {name}', { name: shortOffer })}<small>{pasted}</small></span><kbd>Enter</kbd></button>
       {/if}
       {#if tileHits.length}
         <div class="section">{t('Kacheln')}</div>
@@ -368,12 +369,12 @@
       {#if loading}
         <div class="section muted">{t('Suche in deinen Diensten …')}</div>
       {:else if searchError}
-        <div class="none err" role="alert">⚠ {t('Die Suche in deinen Diensten ist fehlgeschlagen')}: {searchError}</div>
+        <div class="none err" role="alert"><Sym n="warnung" /> {t('Die Suche in deinen Diensten ist fehlgeschlagen')}: {searchError}</div>
       {:else if noHits.length}
         <div class="none">{t('Keine Treffer in')}: {noHits.join(', ')}</div>
       {/if}
 
-      <button class="hit web" onclick={webSearch}>🌐 {t('Im Web suchen: „{q}“', { q: q.trim() })}</button>
+      <button class="hit web" onclick={webSearch}><Sym n="globus" /> {t('Im Web suchen: „{q}“', { q: q.trim() })}</button>
     </div>
   {/if}
 
@@ -381,7 +382,7 @@
     <!-- One column per service with hits; services without hits are named below. -->
     <div class="panel columns card" tabindex="-1">
       {#if shortOffer}
-        <button class="hit short" onclick={shorten}><span class="jump" aria-hidden="true">🔗</span> <span class="grow">{t('Kurzlink erstellen mit {name}', { name: shortOffer })}<small>{pasted}</small></span><kbd>Enter</kbd></button>
+        <button class="hit short" onclick={shorten}><span class="jump" aria-hidden="true"><Sym n="kopplung" /></span> <span class="grow">{t('Kurzlink erstellen mit {name}', { name: shortOffer })}<small>{pasted}</small></span><kbd>Enter</kbd></button>
       {/if}
       <div class="cols">
         {#if tileHits.length}
@@ -423,12 +424,12 @@
         {/if}
       </div>
       {#if searchError}
-        <div class="none err" role="alert">⚠ {t('Die Suche in deinen Diensten ist fehlgeschlagen')}: {searchError}</div>
+        <div class="none err" role="alert"><Sym n="warnung" /> {t('Die Suche in deinen Diensten ist fehlgeschlagen')}: {searchError}</div>
       {/if}
       {#if !loading && noHits.length}
         <div class="none">{t('Keine Treffer in')}: {noHits.join(', ')}</div>
       {/if}
-      <button class="hit web" onclick={webSearch}>🌐 {t('Im Web suchen: „{q}“', { q: q.trim() })}</button>
+      <button class="hit web" onclick={webSearch}><Sym n="globus" /> {t('Im Web suchen: „{q}“', { q: q.trim() })}</button>
     </div>
   {/if}
 </div>

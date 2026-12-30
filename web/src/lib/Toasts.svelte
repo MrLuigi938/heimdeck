@@ -1,10 +1,11 @@
 <script>
+  import SymText from './SymText.svelte';
   import { toasts } from './toast.svelte.js';
 </script>
 
 <div class="toasts" aria-live="polite">
   {#each toasts as t (t.id)}
-    <div class="toast card {t.tone}">{t.text}</div>
+    <div class="toast card {t.tone}"><SymText text={t.text} /></div>
   {/each}
 </div>
 

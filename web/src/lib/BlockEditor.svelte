@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   import Modal from './Modal.svelte';
   import { t } from './i18n.svelte.js';
   import { BLOCK_TYPES, BLOCK_STYLE, blockOf, ownWeather } from './infoBlocks.js';
@@ -101,13 +102,13 @@
   const SOURCE_NAME = { weather: 'Wetter', calendar: 'Kalender' };
 </script>
 
-<Modal title={form ? `${def.icon} ${t(def.name)}` : t('Block hinzufügen')} {onClose} wide={!form}>
+<Modal title={form ? t(def.name) : t('Block hinzufügen')} {onClose} wide={!form}>
   {#if !form}
     <p class="help intro">{t('Info-Blöcke liegen frei auf der Seite wie die Suche. Ihre Größe bestimmt, wie viel sie zeigen – der Inhalt wächst und schrumpft mit und ragt nie über den Block hinaus.')}</p>
     <div class="gallery">
       {#each Object.entries(BLOCK_TYPES) as [type, d] (type)}
         <button type="button" class="kind" onclick={() => pick(type)}>
-          <span class="kicon" aria-hidden="true">{d.icon}</span>
+          <span class="kicon" aria-hidden="true"><Sym n={d.icon} /></span>
           <b>{t(d.name)}</b>
           <span class="help">{t(d.text)}</span>
         </button>
@@ -219,7 +220,7 @@
       {:else if form.type === 'countdown'}
         <div class="row two">
           <label class="field"><span>{t('Datum')}</span><input type="date" bind:value={form.opt.date} required /></label>
-          <label class="field"><span>{t('Wofür')}</span><input bind:value={form.opt.label} maxlength="60" placeholder={t('z. B. Urlaub 🏖')} /></label>
+          <label class="field"><span>{t('Wofür')}</span><input bind:value={form.opt.label} maxlength="60" placeholder={t('z. B. Urlaub')} /></label>
         </div>
         <label class="check"><input type="checkbox" bind:checked={form.opt.yearly} /> {t('Jedes Jahr (Geburtstag, Jahrestag)')}</label>
         {#if !form.opt.yearly}

@@ -293,7 +293,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		sharedGroup[sh.GroupID] = vb
 		if !visible[vb] {
 			visible[vb] = true
-			boards = append(boards, boardDTO{Board: store.Board{ID: vb, OwnerID: sh.OwnerID, Name: tr(r, "Geteilte Gruppen"), Icon: "👥"}, Shared: true, Owner: sh.Owner})
+			boards = append(boards, boardDTO{Board: store.Board{ID: vb, OwnerID: sh.OwnerID, Name: tr(r, "Geteilte Gruppen"), Icon: "sym:menschen"}, Shared: true, Owner: sh.Owner})
 		}
 		if sh.Actions {
 			for i := range boards {

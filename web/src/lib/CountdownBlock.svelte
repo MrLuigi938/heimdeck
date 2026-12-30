@@ -37,7 +37,7 @@
   {#if days == null}
     <span class="empty">{t('Datum in den Block-Einstellungen wählen')}</span>
   {:else}
-    <div class="num">{days === 0 ? '🎉' : Math.abs(days)}</div>
+    <div class="num">{days === 0 ? t('Heute') : Math.abs(days)}</div>
     {#if shape !== 'mini'}
       <div class="lbl">
         {#if days === 0}{t('Heute: {what}', { what: label })}

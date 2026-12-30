@@ -250,7 +250,7 @@ func (s *Server) firstBoard(user int64) (int64, error) {
 	if len(boards) > 0 {
 		return boards[0].ID, nil
 	}
-	b := store.Board{OwnerID: user, Name: "Privat", Icon: "🏡"}
+	b := store.Board{OwnerID: user, Name: "Privat", Icon: "sym:haus"}
 	if err := s.store.SaveBoard(&b); err != nil {
 		return 0, err
 	}

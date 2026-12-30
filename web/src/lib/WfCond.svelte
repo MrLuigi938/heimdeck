@@ -10,9 +10,9 @@
 <div class="wf-fields">
   <div class="wf-row">
     <select bind:value={cond.kind} aria-label={t('Bedingung')}>
-      <option value="value">📈 {t('ein Wert einer Kachel')}</option>
-      <option value="online">🟢 {t('ein Dienst ist erreichbar')}</option>
-      <option value="offline">🔴 {t('ein Dienst ist nicht erreichbar')}</option>
+      <option value="value">{t('ein Wert einer Kachel')}</option>
+      <option value="online">{t('ein Dienst ist erreichbar')}</option>
+      <option value="offline">{t('ein Dienst ist nicht erreichbar')}</option>
     </select>
     <select bind:value={cond.tile} onchange={() => (cond.stat = '')} aria-label={t('Kachel')}>
       <option value={0}>{t('Kachel wählen …')}</option>

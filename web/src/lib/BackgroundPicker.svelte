@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   // Background of the dashboard (or of one dashboard): uploaded pictures,
   // picture addresses and photo albums from Immich or PhotoPrism. With more
   // than one picture they take turns (see backgrounds.js). Stored as one
@@ -102,11 +103,11 @@
           {#if e.kind === 'live'}
             <Ambient live={e.live} box />
           {:else if e.kind === 'album'}
-            <span class="album">📷<small>{e.name}</small></span>
+            <span class="album"><Sym n="kamera" /><small>{e.name}</small></span>
           {:else}
             <img src={e.url} alt="" loading="lazy" />
           {/if}
-          <button type="button" class="ghost x" onclick={() => remove(i)} aria-label={t('Entfernen')} title={t('Entfernen')}>✕</button>
+          <button type="button" class="ghost x" onclick={() => remove(i)} aria-label={t('Entfernen')} title={t('Entfernen')}><Sym n="kreuz" /></button>
         </div>
       {/each}
     </div>
@@ -119,11 +120,11 @@
     {/each}
   </div>
   <div class="row wrap">
-    <button type="button" class="small" disabled={uploading > 0} onclick={() => files.click()}>⬆ {uploading ? t('Lade hoch … ({n})', { n: uploading }) : t('Bilder hochladen')}</button>
+    <button type="button" class="small" disabled={uploading > 0} onclick={() => files.click()}><Sym n="hochladen" /> {uploading ? t('Lade hoch … ({n})', { n: uploading }) : t('Bilder hochladen')}</button>
     <input type="file" accept="image/*" multiple hidden bind:this={files} onchange={upload} />
-    <button type="button" class="small" class:on={adding === 'url'} onclick={() => (adding = adding === 'url' ? '' : 'url')}>🔗 {t('Adresse')}</button>
+    <button type="button" class="small" class:on={adding === 'url'} onclick={() => (adding = adding === 'url' ? '' : 'url')}><Sym n="kopplung" /> {t('Adresse')}</button>
     {#if photoTiles.length}
-      <button type="button" class="small" class:on={adding === 'album'} onclick={() => (adding = adding === 'album' ? '' : 'album')}>📷 {t('Album')}</button>
+      <button type="button" class="small" class:on={adding === 'album'} onclick={() => (adding = adding === 'album' ? '' : 'album')}><Sym n="kamera" /> {t('Album')}</button>
     {/if}
   </div>
   {#if adding === 'url'}

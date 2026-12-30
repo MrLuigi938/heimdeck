@@ -19,6 +19,7 @@
 </script>
 
 <script>
+  import Sym from './Sym.svelte';
   import { get, post, faviconUrl } from './api.js';
   import { toast } from './toast.svelte.js';
   import Icon from './Icon.svelte';
@@ -120,7 +121,7 @@
   </a>
   {#if dot}<span class="dot corner {dot}" title={dotTitle}></span>{/if}
   {#if editMode}
-    <button class="ghost icon edit cedit" onclick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit(); }} aria-label={t('Bearbeiten')}>✎</button>
+    <button class="ghost icon edit cedit" onclick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit(); }} aria-label={t('Bearbeiten')}><Sym n="stift" /></button>
   {/if}
 </div>
 {:else}
@@ -136,12 +137,12 @@
       <span class="dot {dot}" title={dotTitle}></span>
     {/if}
     {#if editMode}
-      <button class="ghost icon edit" onclick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit(); }} aria-label={t('Bearbeiten')}>✎</button>
+      <button class="ghost icon edit" onclick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit(); }} aria-label={t('Bearbeiten')}><Sym n="stift" /></button>
     {/if}
   </a>
 
   {#if def?.hasWidget && tile.showWidget && missing.length > 0 && onEdit}
-    <button class="setup" onclick={onEdit}>🔑 {t('{fields} fehlt – jetzt einrichten', { fields: missing.map((f) => f.label).join(', ') })}</button>
+    <button class="setup" onclick={onEdit}><Sym n="schluessel" /> {t('{fields} fehlt – jetzt einrichten', { fields: missing.map((f) => f.label).join(', ') })}</button>
   {:else if live}
     <div class="body" class:fill={free && !!(widget?.camera || widget?.embed)}>
       {#if error}

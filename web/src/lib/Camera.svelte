@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   import { onDestroy } from 'svelte';
   import { i18n, t } from './i18n.svelte.js';
 
@@ -346,8 +347,8 @@
     setShown(null);
   });
 
-  const icons = { Bewegung: '🏃', Motion: '🏃', Person: '🧍', Fahrzeug: '🚗', Vehicle: '🚗', Tier: '🐾', Animal: '🐾', Klingel: '🔔', Doorbell: '🔔', Sabotage: '⚠️', Tampering: '⚠️', 'Bereich betreten': '🚧', 'Area entered': '🚧' };
-  const icon = (k) => icons[k] || '•';
+  const icons = { Bewegung: 'laufen', Motion: 'laufen', Person: 'mensch', Fahrzeug: 'auto', Vehicle: 'auto', Tier: 'pfote', Animal: 'pfote', Klingel: 'glocke', Doorbell: 'glocke', Sabotage: 'warnung', Tampering: 'warnung', 'Bereich betreten': 'absperrung', 'Area entered': 'absperrung' };
+  const icon = (k) => icons[k] || 'punkt';
   function ago(iso) {
     const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
     if (s < 60) return t('gerade eben');
@@ -379,7 +380,7 @@
       {:else if busy}
         <div class="placeholder"><span class="spin"></span></div>
       {:else}
-        <button class="placeholder load" onclick={() => loadStill(true)}>📷 {t('Bild laden')}</button>
+        <button class="placeholder load" onclick={() => loadStill(true)}><Sym n="kamera" /> {t('Bild laden')}</button>
       {/if}
     {/if}
 
@@ -387,15 +388,15 @@
 
     {#if veiled && (still || shown || live)}
       <button class="uncover" onclick={() => (uncovered = true)} title={t('Bild ist verdeckt')}>
-        <span class="eye" aria-hidden="true">👁</span> {t('Aufdecken')}
+        <span class="eye" aria-hidden="true"><Sym n="auge" /></span> {t('Aufdecken')}
       </button>
     {/if}
 
     {#if shown}
-      <div class="tag top">{icon(shown.kind)} {shown.kind} · {ago(shown.at)}</div>
-      <button class="chip close" onclick={() => (shown = null)} aria-label={t('Schließen')}>✕</button>
+      <div class="tag top"><Sym n={icon(shown.kind)} /> {shown.kind} · {ago(shown.at)}</div>
+      <button class="chip close" onclick={() => (shown = null)} aria-label={t('Schließen')}><Sym n="kreuz" /></button>
     {:else if latest && fresh && !live}
-      <button class="tag top event" onclick={() => showEvent(latest)} title={t('Bild des Ereignisses zeigen')}>{icon(latest.kind)} {latest.kind} · {ago(latest.at)}</button>
+      <button class="tag top event" onclick={() => showEvent(latest)} title={t('Bild des Ereignisses zeigen')}><Sym n={icon(latest.kind)} /> {latest.kind} · {ago(latest.at)}</button>
     {/if}
     {#if live}<div class="tag top live">● {t('Live')}</div>{/if}
 
@@ -404,23 +405,23 @@
       <span class="grow"></span>
       {#if view.blur && uncovered}
         <button class="chip" onclick={() => (uncovered = false)} title={t('Wieder verdecken')} aria-label={t('Wieder verdecken')}>
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.24A9.1 9.1 0 0 1 12 4c7 0 10 8 10 8a13.2 13.2 0 0 1-1.67 2.68" /><path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3 8 10 8a9.7 9.7 0 0 0 5.39-1.61" /><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" /><path d="m2 2 20 20" /></svg>
+          <Sym n="augezu" size={15} />
         </button>
       {/if}
       {#if !live && !shown}
-        <button class="chip" onclick={() => loadStill(true)} disabled={busy} title={t('Bild aktualisieren')} aria-label={t('Bild aktualisieren')}>⟳</button>
+        <button class="chip" onclick={() => loadStill(true)} disabled={busy} title={t('Bild aktualisieren')} aria-label={t('Bild aktualisieren')}><Sym n="neu" /></button>
       {/if}
       {#if view.hasLive}
         {#if live}
           <button class="chip main" onclick={() => stopLive()} title={t('Livebild beenden')} aria-label={t('Livebild beenden')}>■</button>
         {:else}
-          <button class="chip main play" onclick={startLive} title={t('Livebild')} aria-label={t('Livebild')}>▶</button>
+          <button class="chip main play" onclick={startLive} title={t('Livebild')} aria-label={t('Livebild')}><Sym n="abspielen" /></button>
         {/if}
       {/if}
       <button class="chip main" onclick={toggleFull} title={full || maxed ? t('Vollbild beenden') : t('Vollbild')} aria-label={full || maxed ? t('Vollbild beenden') : t('Vollbild')}>{full || maxed ? '⤡' : '⛶'}</button>
     </div>
     {#if full || maxed}
-      <button class="chip exit" onclick={closeFull} title={t('Vollbild beenden')} aria-label={t('Vollbild beenden')}>✕</button>
+      <button class="chip exit" onclick={closeFull} title={t('Vollbild beenden')} aria-label={t('Vollbild beenden')}><Sym n="kreuz" /></button>
     {/if}
   </div>
 
@@ -431,7 +432,7 @@
       {#each events.slice(0, view.list) as e (e.id)}
         <li>
           <button disabled={!e.image} class:active={shown?.id === e.id} onclick={() => showEvent(e)}>
-            <span class="ic">{icon(e.kind)}</span><span class="kind">{e.kind}</span><span class="when">{ago(e.at)}</span>
+            <span class="ic"><Sym n={icon(e.kind)} /></span><span class="kind">{e.kind}</span><span class="when">{ago(e.at)}</span>
           </button>
         </li>
       {/each}

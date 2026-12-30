@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   // Login with an identity provider (OpenID Connect) – admin only, shown
   // under user management. The client secret is never sent back; an empty
   // field keeps the stored one.
@@ -53,12 +54,12 @@
 
 {#if cfg}
   <details class="sso" bind:open>
-    <summary>🔑 {t('Anmeldung mit SSO (OpenID Connect)')} {#if cfg.enabled}<span class="tag">{t('aktiv')}</span>{/if}</summary>
+    <summary><Sym n="schluessel" /> {t('Anmeldung mit SSO (OpenID Connect)')} {#if cfg.enabled}<span class="tag">{t('aktiv')}</span>{/if}</summary>
     <form onsubmit={save}>
       <p class="help">{t('Mit Authentik, Authelia, Keycloak, Pocket ID & Co.: Lege dort eine Anwendung bzw. einen OAuth2/OpenID-Provider für Heimdeck an und trag als Weiterleitungs-Adresse (Redirect URI) diese ein:')}</p>
       <div class="secret-row">
         <input readonly value={callback} onfocus={(e) => e.target.select()} aria-label={t('Weiterleitungs-Adresse')} />
-        <button type="button" class="small" onclick={copy}>📋 {t('Kopieren')}</button>
+        <button type="button" class="small" onclick={copy}><Sym n="liste" /> {t('Kopieren')}</button>
       </div>
       <label class="field">
         <span>{t('Issuer-Adresse')}</span>

@@ -1,4 +1,7 @@
 <script>
+  import SymbolPicker from './SymbolPicker.svelte';
+  import SymText from './SymText.svelte';
+  import Sym from './Sym.svelte';
   import { put, post, get, del } from './api.js';
   import { toast } from './toast.svelte.js';
   import Modal from './Modal.svelte';
@@ -33,7 +36,7 @@
   // Editable copy of the user's own dashboards (shared ones are listed under "Shared with you").
   // svelte-ignore state_referenced_locally
   let boardRows = $state(boards.filter((b) => !b.shared).map((b) => ({ ...b, name: t(b.name) })));
-  let newBoard = $state({ name: '', icon: '💼' });
+  let newBoard = $state({ name: '', icon: 'sym:koffer' });
 
   async function saveBoard(b) {
     try {
@@ -50,7 +53,7 @@
     try {
       const b = await post('/boards', $state.snapshot(newBoard));
       boardRows.push(b);
-      newBoard = { name: '', icon: '💼' };
+      newBoard = { name: '', icon: 'sym:koffer' };
       toast(t('Dashboard „{name}“ angelegt', { name: b.name }));
       onSaved({ keepOpen: true });
     } catch (err) {
@@ -86,19 +89,19 @@
   // Areas of the dialog. Phones first show the list, then one area with a back arrow.
   // Areas marked admin hold settings for the whole Heimdeck.
   const SECTIONS = [
-    { id: 'general', label: 'Allgemein', icon: '⚙️' },
-    { id: 'look', label: 'Aussehen', icon: '🎨' },
-    { id: 'boards', label: 'Dashboards', icon: '🗂️' },
-    { id: 'search', label: 'Suche', icon: '🔍' },
-    { id: 'wall', label: 'Wand-Tablet', icon: '🖼️' },
-    { id: 'network', label: 'Netzwerk und Docker', icon: '🏠', admin: true },
-    { id: 'notify', label: 'Benachrichtigungen', icon: '🔔' },
-    { id: 'auto', label: 'Automationen', icon: '⚡' },
-    { id: 'keys', label: 'Tastenkürzel', icon: '⌨️' },
-    { id: 'users', label: 'Benutzerverwaltung', icon: '👥', admin: true },
-    { id: 'ai', label: 'KI', icon: '✨', admin: true },
-    { id: 'account', label: 'Konto und Sicherung', icon: '🔐' },
-    { id: 'info', label: 'Info', icon: 'ℹ️' },
+    { id: 'general', label: 'Allgemein', icon: 'regler' },
+    { id: 'look', label: 'Aussehen', icon: 'farbe' },
+    { id: 'boards', label: 'Dashboards', icon: 'kacheln' },
+    { id: 'search', label: 'Suche', icon: 'suche' },
+    { id: 'wall', label: 'Wand-Tablet', icon: 'tablet' },
+    { id: 'network', label: 'Netzwerk und Docker', icon: 'netz', admin: true },
+    { id: 'notify', label: 'Benachrichtigungen', icon: 'glocke' },
+    { id: 'auto', label: 'Automationen', icon: 'blitz' },
+    { id: 'keys', label: 'Tastenkürzel', icon: 'tastatur' },
+    { id: 'users', label: 'Benutzerverwaltung', icon: 'menschen', admin: true },
+    { id: 'ai', label: 'KI', icon: 'funke', admin: true },
+    { id: 'account', label: 'Konto und Sicherung', icon: 'schloss' },
+    { id: 'info', label: 'Info', icon: 'info' },
   ].filter((x) => admin || (!x.admin && !(x.id === 'auto' && settings.automationsAdmins === 'true')));
   const phone = () => matchMedia('(max-width: 640px)').matches;
   // svelte-ignore state_referenced_locally
@@ -562,11 +565,11 @@
       <input class="find" type="search" bind:value={query} placeholder={t('Einstellung suchen …')} aria-label={t('Einstellung suchen …')} />
       {#each SECTIONS.filter((x) => matches.includes(x.id)) as x (x.id)}
         <button class="nav" class:on={current === x.id} onclick={() => open(x.id)} aria-current={current === x.id ? 'page' : undefined}>
-          <span class="nav-icon" aria-hidden="true">{x.icon}</span><span class="nav-label">{t(x.label)}</span>{#if x.id === 'info' && update}<span class="nav-dot" title={t('Update verfügbar')}></span>{/if}<span class="chev" aria-hidden="true">›</span>
+          <span class="nav-icon" aria-hidden="true"><Sym n={x.icon} /></span><span class="nav-label">{t(x.label)}</span>{#if x.id === 'info' && update}<span class="nav-dot" title={t('Update verfügbar')}></span>{/if}<span class="chev" aria-hidden="true">›</span>
         </button>
       {/each}
       {#if !matches.length}<p class="help nothing">{t('Nichts gefunden.')}</p>{/if}
-      <p class="saved" class:show={savedFlash} aria-live="polite">{savedFlash ? '✓ ' + t('Gespeichert') : t('Änderungen werden sofort gespeichert')}</p>
+      <p class="saved" class:show={savedFlash} aria-live="polite">{#if savedFlash}<Sym n="haken" /> {/if}{savedFlash ? t('Gespeichert') : t('Änderungen werden sofort gespeichert')}</p>
     </nav>
 
     <div class="pane" bind:this={pane}>
@@ -608,7 +611,7 @@
               <li>{@html t('<b>Entpackte Erweiterung laden</b> und den entpackten Ordner wählen.')}</li>
               <li>{t('Auf der Seite, die sich öffnet, diese Adresse eintragen:')} <button class="small" onclick={copyOrigin}>{location.origin} ⧉</button></li>
             </ol>
-            <div class="row"><a class="button primary small" href="/api/extension/chrome.zip" download>⬇ {t('Plugin herunterladen')}</a></div>
+            <div class="row"><a class="button primary small" href="/api/extension/chrome.zip" download><Sym n="laden" /> {t('Plugin herunterladen')}</a></div>
           </div>
         </div>
       </section>
@@ -696,14 +699,14 @@
             <div class="row wrap">
               <button class="swatch theme-accent" class:active={!s.accent} onclick={() => saveSetting({ accent: '' })} title={t('Farbe des Themes')} aria-label={t('Farbe des Themes')}>✦</button>
               {#if bg.live}
-                <button class="swatch from-light" class:active={s.accent === 'live'} style="background:{liveAccent(bg.live)}" onclick={() => saveSetting({ accent: 'live' })} title={t('Farbe vom Licht')} aria-label={t('Farbe vom Licht')}>☀</button>
+                <button class="swatch from-light" class:active={s.accent === 'live'} style="background:{liveAccent(bg.live)}" onclick={() => saveSetting({ accent: 'live' })} title={t('Farbe vom Licht')} aria-label={t('Farbe vom Licht')}><Sym n="sonne" /></button>
               {/if}
               {#each accents as c}
                 <button class="swatch" class:active={s.accent === c} style="background:{c}" onclick={() => saveSetting({ accent: c })} aria-label={c}></button>
               {/each}
               <input type="color" value={/^#/.test(s.accent || '') ? s.accent : '#5b8cff'} onchange={(e) => saveSetting({ accent: e.target.value })} aria-label={t('Eigene Farbe')} />
             </div>
-            <span class="help">{t('✦ die Farbe des Themes, ☀ die erste Farbe des Lichts im Hintergrund.')}</span>
+            <span class="help"><SymText text={t('✦ die Farbe des Themes, ☀ die erste Farbe des Lichts im Hintergrund.')} /></span>
           </div>
         </div>
 
@@ -863,10 +866,10 @@
         <p class="help">{t('Lege z. B. ein eigenes Dashboard für die Arbeit an. Gewechselt wird oben neben dem Titel; jeder Browser merkt sich das zuletzt benutzte.')} {t('Ohne eigenes Hintergrundbild wird das allgemeine aus „Aussehen“ verwendet.')}</p>
         {#each boardRows as b (b.id)}
           <div class="board-row">
-            <input class="emoji" bind:value={b.icon} onchange={() => saveBoard(b)} maxlength="4" aria-label={t('Symbol')} />
+            <SymbolPicker value={b.icon} label={t('Symbol von {name}', { name: b.name })} onChange={(v) => { b.icon = v; saveBoard(b); }} />
             <input bind:value={b.name} onchange={() => saveBoard(b)} aria-label={t('Name')} />
             <details class="board-bg">
-              <summary>🖼 {parseBackgrounds(b.background).length ? t('Eigener Hintergrund ({n})', { n: parseBackgrounds(b.background).length }) : t('Eigener Hintergrund (optional)')}</summary>
+              <summary><Sym n="bild" /> {parseBackgrounds(b.background).length ? t('Eigener Hintergrund ({n})', { n: parseBackgrounds(b.background).length }) : t('Eigener Hintergrund (optional)')}</summary>
               <BackgroundPicker compact value={b.background} {photoTiles} onChange={(v) => { b.background = v; saveBoard(b); }} />
             </details>
             <select class="board-theme" bind:value={b.theme} onchange={() => saveBoard(b)} aria-label={t('Theme')}>
@@ -886,7 +889,7 @@
           </div>
         {/each}
         <form class="board-row" onsubmit={addBoard}>
-          <input class="emoji" bind:value={newBoard.icon} maxlength="4" aria-label={t('Symbol')} />
+          <SymbolPicker value={newBoard.icon} onChange={(v) => (newBoard.icon = v)} />
           <input bind:value={newBoard.name} placeholder={t('z. B. Arbeit')} required />
           <div class="board-actions"><button class="small primary">+ {t('Dashboard anlegen')}</button></div>
         </form>
@@ -907,7 +910,7 @@
         <h3>{t('Suche')}</h3>
         {#if ai}
           <label class="field">
-            <span>✨ {t('KI-Chat am Computer')}</span>
+            <span><Sym n="funke" /> {t('KI-Chat am Computer')}</span>
             <select value={s.aiChatLayout || 'window'} onchange={(e) => { s.aiChatLayout = e.currentTarget.value; saveSetting({ aiChatLayout: s.aiChatLayout }); }}>
               <option value="window">{t('Großes Fenster mit Chat-Liste')}</option>
               <option value="side">{t('Seitenleiste rechts – das Dashboard bleibt daneben bedienbar')}</option>
@@ -915,11 +918,11 @@
             <span class="help">{t('Auf dem Handy öffnet sich der Chat immer als ganzer Bildschirm.')}</span>
           </label>
           <div class="field">
-            <span>🧠 {t('Das merkt sich die KI')}</span>
+            <span><Sym n="merken" /> {t('Das merkt sich die KI')}</span>
             {#if memory.length}
               <ul class="memory">
                 {#each memory as m (m.id)}
-                  <li><span>{m.text}</span><button class="ghost small" onclick={() => forgetMemory(m.id)} aria-label={t('Entfernen')} title={t('Entfernen')}>✕</button></li>
+                  <li><span>{m.text}</span><button class="ghost small" onclick={() => forgetMemory(m.id)} aria-label={t('Entfernen')} title={t('Entfernen')}><Sym n="kreuz" /></button></li>
                 {/each}
               </ul>
             {/if}
@@ -944,7 +947,7 @@
           <p class="help indent">{t('Aus: Das Kürzel springt nach oben zum Suchfeld. Ein Klick ins Suchfeld oben öffnet die Ergebnisse immer direkt darunter.')}</p>
         {/if}
         <label class="check"><input type="checkbox" checked={s.searchHistory !== 'false'} onchange={setFlag('searchHistory')} /> {t('Letzte Suchen merken')}</label>
-        <p class="help indent">{t('Nur in diesem Browser. Ausschalten löscht auch, was schon gemerkt ist; einzelne Einträge entfernt das ✕ daneben.')}</p>
+        <p class="help indent"><SymText text={t('Nur in diesem Browser. Ausschalten löscht auch, was schon gemerkt ist; einzelne Einträge entfernt das ✕ daneben.')} /></p>
         <label class="field">
           <span>{t('Websuche')}</span>
           <select bind:value={s.searchEngine} onchange={pickEngine}>
@@ -979,7 +982,7 @@
         <h3>{t('Zuhause oder unterwegs')}</h3>
         <p class="help">
           {t('Hat eine Kachel eine öffentliche Adresse, öffnet Heimdeck sie automatisch, wenn du von unterwegs zugreifst. Als „zuhause“ gilt, wenn du das Dashboard über eine lokale Adresse öffnest (z. B. 192.168.…, localhost, *.local).')}
-          {t('Gerade erkannt')}: <b>{detectLocal(s.localHosts) ? '🏠 ' + t('Zuhause') : '🌐 ' + t('Unterwegs')}</b> ({location.hostname})
+          {t('Gerade erkannt')}: <b><Sym n={detectLocal(s.localHosts) ? 'haus' : 'globus'} /> {detectLocal(s.localHosts) ? t('Zuhause') : t('Unterwegs')}</b> ({location.hostname})
         </p>
         <label class="field">
           <span>{t('Weitere Adressen, die als „zuhause“ gelten (optional)')}</span>
@@ -1053,7 +1056,7 @@
             <span class="help">{t('Mehrere Chats gefunden – welcher soll die Meldungen bekommen?')}</span>
             {#each chatChoices as c (c.id)}
               <button class="small" class:primary={s.telegramChat === c.id} onclick={() => saveSetting({ telegramChat: c.id })}>
-                {c.type === 'private' ? '👤' : '👥'} {c.name || c.id}
+                <Sym n={c.type === 'private' ? 'mensch' : 'menschen'} /> {c.name || c.id}
               </button>
             {/each}
           </div>
@@ -1066,7 +1069,7 @@
           <span class="help">{t('Schreib deinem Bot eine Frage, schick ein Foto oder eine Datei – er antwortet mit {label} und deinen Kacheln, so wie der KI-Chat hier. /lage gibt einen Lagebericht, /kamera ein aktuelles Kamerabild, /hilfe zeigt alles. Aktionen schlägt er nur als Knopf vor. In einer Gruppe fragt man mit /ki Frage oder antwortet auf seine Nachricht, und Knöpfe dürfen nur Gruppen-Admins drücken. Kanäle gehen nicht. Fragen und Antworten laufen über die Server von Telegram.', { label: ai.label })}</span>
           {#if ai.dashboard}
             <label class="field">
-              <span>☀️ {t('Morgenbericht in Telegram')}</span>
+              <span><Sym n="sonne" /> {t('Morgenbericht in Telegram')}</span>
               <select value={s.telegramReport || ''} onchange={(e) => { s.telegramReport = e.currentTarget.value; saveSetting({ telegramReport: s.telegramReport }); }} disabled={!nf.telegramSet || !s.telegramChat}>
                 <option value="">{t('aus')}</option>
                 {#each reportTimes(s.telegramReport) as tm (tm)}<option value={tm}>{tm}</option>{/each}
@@ -1088,7 +1091,7 @@
         <label class="check"><input type="checkbox" checked={s.notifyRecovery !== 'false'} onchange={setFlag('notifyRecovery')} /> {t('Melden, wenn der Dienst wieder erreichbar ist')}</label>
         <label class="check"><input type="checkbox" checked={s.notifyExternal !== 'false'} onchange={setFlag('notifyExternal')} /> {t('Auch Ausfälle der öffentlichen Adressen melden')}</label>
         {#if ai?.dashboard}
-          <label class="check"><input type="checkbox" checked={s.notifyAI === 'true'} onchange={setFlag('notifyAI')} /> ✨ {t('Die KI ergänzt Ausfallmeldungen um eine mögliche Ursache')}</label>
+          <label class="check"><input type="checkbox" checked={s.notifyAI === 'true'} onchange={setFlag('notifyAI')} /> <Sym n="funke" /> {t('Die KI ergänzt Ausfallmeldungen um eine mögliche Ursache')}</label>
           <span class="help">{t('Sie schaut auf deinem Dashboard nach, z. B. ob eine VM gestoppt ist oder andere Dienste auf demselben Host auch ausfallen. Die Meldung kommt dann ein paar Sekunden später.')}</span>
         {/if}
         <label class="check">
@@ -1146,9 +1149,9 @@
           <button disabled={!pw.current || pw.new.length < 8} onclick={changePassword}>{t('Passwort ändern')}</button>
         </div>
         {#if sso}
-          <h3>🔑 {t('Anmeldung mit {name}', { name: sso.label })}</h3>
+          <h3><Sym n="schluessel" /> {t('Anmeldung mit {name}', { name: sso.label })}</h3>
           {#if sso.linked}
-            <p class="help">✓ {t('Dein Konto ist mit {name} verknüpft – du kannst dich dort anmelden.', { name: sso.label })}</p>
+            <p class="help"><Sym n="haken" /> {t('Dein Konto ist mit {name} verknüpft – du kannst dich dort anmelden.', { name: sso.label })}</p>
             {#if !sso.passwordOff}
               <div class="row"><span class="spacer"></span><button class="small" onclick={unlinkSso}>{t('Verknüpfung lösen')}</button></div>
             {/if}
@@ -1181,12 +1184,12 @@
               {#if update.published}<span class="v-chan">{t('seit {date}', { date: fmtDate(update.published) })}</span>{/if}
             </div>
             <div class="row wrap">
-              <a class="button primary" href={update.site || update.url} target="_blank" rel="noopener noreferrer">✨ {t('Was ist neu? (Webseite)')}</a>
+              <a class="button primary" href={update.site || update.url} target="_blank" rel="noopener noreferrer"><Sym n="funke" /> {t('Was ist neu? (Webseite)')}</a>
               <a class="button" href={update.url} target="_blank" rel="noopener noreferrer">{t('Auf GitHub ansehen')}</a>
               <a class="button" href={updateGuide} target="_blank" rel="noopener noreferrer">{t('So aktualisierst du')}</a>
             </div>
           {:else if s.updateCheck !== 'false' && parsedVersion}
-            <p class="help ok-line">✓ {t('Du hast die neueste Version.')}{#if system.updateChecked} {t('Zuletzt geprüft: {date}', { date: fmtDate(system.updateChecked, true) })}{/if}</p>
+            <p class="help ok-line"><Sym n="haken" /> {t('Du hast die neueste Version.')}{#if system.updateChecked} {t('Zuletzt geprüft: {date}', { date: fmtDate(system.updateChecked, true) })}{/if}</p>
           {/if}
         </div>
         {#if admin}
@@ -1196,11 +1199,11 @@
 
         <h3>{t('Links')}</h3>
         <div class="row wrap">
-          <a class="button small" href="https://blum.ing/heimdeck/" target="_blank" rel="noopener noreferrer">🌐 {t('Webseite')}</a>
+          <a class="button small" href="https://blum.ing/heimdeck/" target="_blank" rel="noopener noreferrer"><Sym n="globus" /> {t('Webseite')}</a>
           <a class="button small" href="https://github.com/MrLuigi938/heimdeck" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a class="button small" href={docsLink} target="_blank" rel="noopener noreferrer">📖 {t('Anleitung')}</a>
-          <a class="button small" href={issueLink} target="_blank" rel="noopener noreferrer">🐞 {t('Fehler melden')}</a>
-          {#if onTour}<button class="small" onclick={onTour}>🧭 {t('Kurze Tour durch Heimdeck')}</button>{/if}
+          <a class="button small" href={docsLink} target="_blank" rel="noopener noreferrer"><Sym n="buch" /> {t('Anleitung')}</a>
+          <a class="button small" href={issueLink} target="_blank" rel="noopener noreferrer"><Sym n="kaefer" /> {t('Fehler melden')}</a>
+          {#if onTour}<button class="small" onclick={onTour}><Sym n="kompass" /> {t('Kurze Tour durch Heimdeck')}</button>{/if}
         </div>
 
         <h3>{t('System')}</h3>
@@ -1212,7 +1215,7 @@
           <dt>{t('Kacheln')}</dt><dd>{system.tiles ?? '–'}</dd>
           <dt>{t('Browser')}</dt><dd class="ua">{navigator.userAgent}</dd>
         </dl>
-        <div class="row"><button class="small" onclick={copyInfo}>📋 {t('Infos kopieren (für Fehlermeldungen)')}</button></div>
+        <div class="row"><button class="small" onclick={copyInfo}><Sym n="liste" /> {t('Infos kopieren (für Fehlermeldungen)')}</button></div>
 
         {#if admin}
           <h3>{t('Fehlersuche')}</h3>
@@ -1300,8 +1303,7 @@
   .howto ol { margin: 8px 0 2px; padding-left: 20px; display: grid; gap: 6px; color: var(--muted); }
   .chat-choices { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .chat-choices .help { flex-basis: 100%; }
-  .board-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 6px; align-items: center; }
-  .board-row input.emoji { text-align: center; padding-left: 4px; padding-right: 4px; }
+  .board-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; align-items: center; }
   .board-actions { display: flex; gap: 6px; justify-content: flex-end; }
   /* Background URL gets its own line under icon and name. */
   .board-bg { grid-column: 1 / -1; grid-row: 2; font-size: 13px; }

@@ -76,6 +76,8 @@
 </script>
 
 <script>
+  import Sym from './Sym.svelte';
+  import { symbolOf } from './symbols.js';
   // Shows an icon from the dashboard-icons collection (by name), a URL, an
   // emoji, then the service's own favicon (`favicon`, served by Heimdeck),
   // and the first letter of the name as last resort. The letter stays
@@ -102,7 +104,7 @@
   const isEmoji = (s) => /\p{Extended_Pictographic}/u.test(s) && [...new Intl.Segmenter().segment(s)].length <= 2;
   function iconSources(i) {
     if (BUILTIN[i]) return [BUILTIN[i]];
-    if (!i || isEmoji(i)) return [];
+    if (!i || isEmoji(i) || symbolOf(i)) return [];
     if (/^(https?:)?\/\//.test(i) || i.startsWith('/') || i.startsWith('data:')) return [i];
     const slug = i.toLowerCase().replace(/\.(svg|png|webp|jpe?g)$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     if (!slug) return [];
@@ -110,11 +112,13 @@
   }
   let sources = $derived.by(() => {
     const i = (icon || '').trim();
-    if (isEmoji(i) && !BUILTIN[i]) return [];
+    if ((isEmoji(i) || symbolOf(i)) && !BUILTIN[i]) return [];
     const list = favicon ? [...iconSources(i), favicon] : iconSources(i);
     const known = list.filter((s) => !misses[s]);
     return known.length ? known : list; // all failed before: try again rather than show nothing
   });
+  // Characters stored before (📈, 🎬 …) are drawn from the symbol set.
+  let sym = $derived(BUILTIN[(icon || '').trim()] ? '' : symbolOf(icon));
   let emoji = $derived(icon && isEmoji(icon.trim()) && !BUILTIN[icon.trim()] ? icon.trim() : '');
 
   // Load state is remembered per URL instead of being reset in an effect:
@@ -141,7 +145,9 @@
 </script>
 
 <div class="icon" style="--size:{size}px">
-  {#if emoji}
+  {#if sym}
+    <span class="symbol"><Sym n={sym} /></span>
+  {:else if emoji}
     <span style="font-size:{size * 0.7}px">{emoji}</span>
   {:else}
     {#if !loaded}
@@ -177,5 +183,6 @@
      it can be seen (hue-rotate keeps a slight tint as it was). */
   :global(html[data-theme='light']) img.tone-light,
   :global(html[data-theme='dark']) img.tone-dark { filter: invert(1) hue-rotate(180deg); }
+  .symbol { width: 100%; height: 100%; border-radius: 25%; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-text, var(--accent)); --sym: calc(var(--s) * .58); }
   .letter { width: 100%; height: 100%; border-radius: 25%; display: grid; place-items: center; color: #fff; font-weight: 700; }
 </style>

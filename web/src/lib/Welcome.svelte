@@ -1,4 +1,6 @@
 <script>
+  import SymText from './SymText.svelte';
+  import Sym from './Sym.svelte';
   import { t } from './i18n.svelte.js';
   import { focusTrap } from './focusTrap.js';
   import { BUILTIN_BACKGROUNDS, builtinUrl, parseBackgrounds } from './backgrounds.js';
@@ -43,9 +45,9 @@
         <h2 id="welcome-title">{username ? t('Willkommen bei Heimdeck, {name}!', { name: username }) : t('Willkommen bei Heimdeck!')}</h2>
         <p>{t('Heimdeck ist deine Startseite fürs Heimnetz: alle Dienste an einem Ort – in drei kurzen Schritten ist alles eingerichtet.')}</p>
         <ul class="points">
-          <li><span>🧩</span><div><b>{t('Dienste als Kacheln')}</b>{t('Ein Klick öffnet den Dienst; über 100 Dienste zeigen Live-Daten.')}</div></li>
-          <li><span>🟢</span><div><b>{t('Immer im Blick')}</b>{t('Heimdeck prüft jede Minute, ob alles läuft, und meldet sich, wenn nicht.')}</div></li>
-          <li><span>🔍</span><div><b>{t('Eine Suche für alles')}</b>{t('Dienste, Filme, Serien und Dokumente – mit / sofort zur Hand.')}</div></li>
+          <li><span><Sym n="kacheln" /></span><div><b>{t('Dienste als Kacheln')}</b>{t('Ein Klick öffnet den Dienst; über 100 Dienste zeigen Live-Daten.')}</div></li>
+          <li><span><Sym n="puls" /></span><div><b>{t('Immer im Blick')}</b>{t('Heimdeck prüft jede Minute, ob alles läuft, und meldet sich, wenn nicht.')}</div></li>
+          <li><span><Sym n="suche" /></span><div><b>{t('Eine Suche für alles')}</b>{t('Dienste, Filme, Serien und Dokumente – mit / sofort zur Hand.')}</div></li>
         </ul>
       </div>
     {:else if step === 1}
@@ -71,17 +73,17 @@
         <h2 id="welcome-title">{t('So kommen deine Dienste aufs Dashboard')}</h2>
         <ol class="ways">
           {#if discover}
-            <li><b>{discover === 'docker' ? '🐳' : '🔍'} {t('Automatisch finden')}</b>{discover === 'docker' ? t('Heimdeck sieht deine Docker-Container und schlägt sie als Kacheln vor.') : t('Heimdeck schlägt deine Proxmox-VMs und -Container als Kacheln vor.')}</li>
+            <li><b><Sym n={discover === 'docker' ? 'container' : 'suche'} /> {t('Automatisch finden')}</b>{discover === 'docker' ? t('Heimdeck sieht deine Docker-Container und schlägt sie als Kacheln vor.') : t('Heimdeck schlägt deine Proxmox-VMs und -Container als Kacheln vor.')}</li>
           {/if}
-          <li><b>✎ {t('Selbst hinzufügen')}</b>{t('Den Stift oben anklicken, dann „+ Kachel“ in einer Gruppe: Dienst aussuchen, Adresse eintragen – mit API-Key gibt es Live-Daten.')}</li>
-          <li><b>⇪ {t('Übernehmen')}</b>{t('Kommst du von Heimdall, übernimmt Heimdeck dessen Export samt Tags als Gruppen.')}</li>
+          <li><b><Sym n="stift" /> {t('Selbst hinzufügen')}</b>{t('Den Stift oben anklicken, dann „+ Kachel“ in einer Gruppe: Dienst aussuchen, Adresse eintragen – mit API-Key gibt es Live-Daten.')}</li>
+          <li><b><Sym n="hochladen" /> {t('Übernehmen')}</b>{t('Kommst du von Heimdall, übernimmt Heimdeck dessen Export samt Tags als Gruppen.')}</li>
         </ol>
         <p class="help">{t('Gruppen ordnen deine Kacheln, z. B. Medien, Downloads, System – drei liegen schon bereit.')}</p>
       </div>
     {:else}
       <div class="body">
         <h2 id="welcome-title">{t('Fertig – fast!')}</h2>
-        <p>{t('Theme, Akzentfarbe, Schrift und Abstände änderst du jederzeit unter ⚙ Einstellungen → Aussehen – es gibt 21 Themes, von schlicht bis verspielt.')}</p>
+        <p><SymText text={t('Theme, Akzentfarbe, Schrift und Abstände änderst du jederzeit unter ⚙ Einstellungen → Aussehen – es gibt 21 Themes, von schlicht bis verspielt.')} /></p>
         <p>{t('Willst du eine kurze Tour? Sie zeigt in wenigen Schritten, wo Suche, Bearbeiten und Einstellungen sind.')}</p>
       </div>
     {/if}

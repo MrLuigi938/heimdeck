@@ -1,4 +1,6 @@
 <script>
+  import BoardIcon from './BoardIcon.svelte';
+  import SymText from './SymText.svelte';
   import { put, del } from './api.js';
   import { toast } from './toast.svelte.js';
   import Modal from './Modal.svelte';
@@ -67,7 +69,7 @@
           <input type="radio" name="vis" value={o.id} bind:group={visibility} />
           <div>
             <div>{o.label}</div>
-            <div class="help">{o.help}</div>
+            <div class="help"><SymText text={o.help} /></div>
           </div>
         </label>
       {/each}
@@ -88,13 +90,13 @@
         <option value="icons-hover">{t('Kompakt – nur Icon, Name beim Darüberfahren')}</option>
         <option value="free">{t('Freies Raster – Kacheln frei platzieren und in der Größe ändern')}</option>
       </select>
-      {#if look === 'free'}<span class="help">{t('Im Bearbeitungsmodus (✎) Kacheln an die gewünschte Stelle ziehen und über die Ecke unten rechts größer oder kleiner ziehen (Doppelklick passt die Höhe an den Inhalt an). Eine Spalte breit wird eine Kachel zum Icon. Auf dem Handy wird das Raster auf 4 Spalten verkleinert.')}</span>{/if}
+      {#if look === 'free'}<span class="help"><SymText text={t('Im Bearbeitungsmodus (✎) Kacheln an die gewünschte Stelle ziehen und über die Ecke unten rechts größer oder kleiner ziehen (Doppelklick passt die Höhe an den Inhalt an). Eine Spalte breit wird eine Kachel zum Icon. Auf dem Handy wird das Raster auf 4 Spalten verkleinert.')} /></span>{/if}
     </label>
     {#if boards.length > 1}
       <label class="field">
         <span>{t('Dashboard')}</span>
         <select bind:value={boardId}>
-          {#each boards as b (b.id)}<option value={b.id}>{b.icon} {t(b.name)}</option>{/each}
+          {#each boards as b (b.id)}<option value={b.id}>{t(b.name)}</option>{/each}
         </select>
       </label>
     {/if}

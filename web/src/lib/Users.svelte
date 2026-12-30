@@ -1,4 +1,5 @@
 <script>
+  import Sym from './Sym.svelte';
   // Accounts of this Heimdeck (admin only): add people by hand or with an
   // invitation link, change their role, disable, reset the password or delete.
   import { get, post, put, del } from './api.js';
@@ -123,8 +124,8 @@
           {#if u.id === main}<span class="tag main" title={t('Das Konto aus der Einrichtung. Rolle, Passwort und Sperre kann nur der Hauptadmin selbst ändern.')}>{t('Hauptadmin')}</span>{/if}
           {#if u.id === me}<span class="tag">{t('du')}</span>{/if}
           {#if u.disabled}<span class="tag bad">{t('gesperrt')}</span>{/if}
-          {#if u.sso}<span class="tag" title={t('Meldet sich über SSO an')}>🔑 SSO</span>{/if}
-          {#if u.external}<span class="tag ext" title={t('Kein Zugriff aufs Heimnetz: Kacheln dieses Kontos erreichen nur Adressen im Internet.')}>🌐 {t('extern')}</span>{/if}
+          {#if u.sso}<span class="tag" title={t('Meldet sich über SSO an')}><Sym n="schluessel" /> SSO</span>{/if}
+          {#if u.external}<span class="tag ext" title={t('Kein Zugriff aufs Heimnetz: Kacheln dieses Kontos erreichen nur Adressen im Internet.')}><Sym n="globus" /> {t('extern')}</span>{/if}
         </div>
         <select value={u.role} onchange={(e) => change(u, { role: e.target.value })} disabled={u.id === me || u.id === main} aria-label={t('Rolle von {name}', { name: u.username })}>
           <option value="user">{t('Benutzer')}</option>
@@ -133,7 +134,7 @@
         {#if u.id !== me && u.id !== main}
           <div class="acts">
             {#if u.role === 'user'}
-              <button class="small" class:on={u.external} aria-pressed={u.external} title={t('Kein Zugriff aufs Heimnetz: Kacheln dieses Kontos erreichen nur Adressen im Internet.')} onclick={() => change(u, { external: !u.external })}>🌐 {t('Extern')}</button>
+              <button class="small" class:on={u.external} aria-pressed={u.external} title={t('Kein Zugriff aufs Heimnetz: Kacheln dieses Kontos erreichen nur Adressen im Internet.')} onclick={() => change(u, { external: !u.external })}><Sym n="globus" /> {t('Extern')}</button>
             {/if}
             <button class="small" onclick={() => resetPassword(u)}>{t('Passwort')}</button>
             <button class="small" onclick={() => change(u, { disabled: !u.disabled })}>{u.disabled ? t('Entsperren') : t('Sperren')}</button>
@@ -144,12 +145,12 @@
     {/each}
   </div>
   <p class="help">{t('Admins verwalten die Benutzer und die Einstellungen für alle: Netzwerk, Docker, Proxmox-Suche, Updates und den Debug-Modus.')}</p>
-  <p class="help">🌐 {t('Extern: für Leute außerhalb deines Zuhauses. Ihre Kacheln erreichen nur Adressen im Internet – nichts im Heimnetz, auch nicht über die eigene API. Was du mit ihnen teilst, sehen sie trotzdem.')}</p>
+  <p class="help"><Sym n="globus" /> {t('Extern: für Leute außerhalb deines Zuhauses. Ihre Kacheln erreichen nur Adressen im Internet – nichts im Heimnetz, auch nicht über die eigene API. Was du mit ihnen teilst, sehen sie trotzdem.')}</p>
 
   <div class="row wrap">
-    <button class="primary" onclick={invite}>🔗 {t('Einladungslink erstellen')}</button>
+    <button class="primary" onclick={invite}><Sym n="kopplung" /> {t('Einladungslink erstellen')}</button>
     <button onclick={() => (adding = !adding)} aria-expanded={adding}>+ {t('Benutzer selbst anlegen')}</button>
-    <label class="check"><input type="checkbox" bind:checked={inviteExternal} /> 🌐 {t('Einladung für ein externes Konto')}</label>
+    <label class="check"><input type="checkbox" bind:checked={inviteExternal} /> <Sym n="globus" /> {t('Einladung für ein externes Konto')}</label>
   </div>
 
   {#if link}
@@ -157,7 +158,7 @@
       <span class="help">{t('Schick diesen Link an die Person. Sie wählt damit Benutzername und Passwort selbst. Er gilt 7 Tage und nur einmal – und wird nur jetzt angezeigt.')}</span>
       <div class="secret-row">
         <input readonly value={link} onfocus={(e) => e.target.select()} aria-label={t('Einladungslink')} />
-        <button class="small primary" onclick={copyLink}>📋 {t('Kopieren')}</button>
+        <button class="small primary" onclick={copyLink}><Sym n="liste" /> {t('Kopieren')}</button>
       </div>
     </div>
   {/if}
@@ -174,7 +175,7 @@
         </select>
       </div>
       {#if form.role === 'user'}
-        <label class="check"><input type="checkbox" bind:checked={form.external} /> 🌐 {t('Extern – kein Zugriff aufs Heimnetz')}</label>
+        <label class="check"><input type="checkbox" bind:checked={form.external} /> <Sym n="globus" /> {t('Extern – kein Zugriff aufs Heimnetz')}</label>
       {/if}
       <div class="row"><span class="spacer"></span><button class="small" type="button" onclick={() => (adding = false)}>{t('Abbrechen')}</button><button class="small primary">{t('Anlegen')}</button></div>
     </form>
@@ -184,7 +185,7 @@
     <h3>{t('Offene Einladungen')}</h3>
     {#each invites as i (i.id)}
       <div class="invite">
-        <span>🔗 {t('gültig bis {date}', { date: fmt(i.expires) })}{#if i.createdBy} · {t('von {name}', { name: i.createdBy })}{/if}{#if i.external} · 🌐 {t('extern')}{/if}</span>
+        <span><Sym n="kopplung" /> {t('gültig bis {date}', { date: fmt(i.expires) })}{#if i.createdBy} · {t('von {name}', { name: i.createdBy })}{/if}{#if i.external} · <Sym n="globus" /> {t('extern')}{/if}</span>
         <button class="small" onclick={() => dropInvite(i)}>{t('Zurückziehen')}</button>
       </div>
     {/each}
