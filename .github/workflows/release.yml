@@ -18,7 +18,10 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          # The newest patch release, not the 1.26.0 from go.mod: the binaries carry
+          # Go's standard library with them, security fixes included.
+          go-version: '1.26.x'
+          check-latest: true
       - name: Build frontend
         run: cd web && npm ci && npm run build
       - name: Test
