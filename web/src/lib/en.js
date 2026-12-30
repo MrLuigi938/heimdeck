@@ -1722,4 +1722,7 @@ export const en = {
   'Konto und Gerät': 'Account and device',
   'Dieses Gerät': 'This device',
   'Hinweis': 'Note',
+  'Nicht übernommen: {list}': 'Not imported: {list}',
+  'Dieser Teil ließ sich nicht laden. Meist wurde Heimdeck gerade aktualisiert – dann hilft es, die Seite neu zu laden.': 'This part could not be loaded. Usually Heimdeck has just been updated – reloading the page helps then.',
+  'Seite neu laden?': 'Reload the page?',
 };

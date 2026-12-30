@@ -144,7 +144,7 @@
 
       <div class="field">
         <span class="lbl">{t('Weiterleitung')}</span>
-        <div class="seg" role="radiogroup" aria-label={t('Weiterleitung')}>
+        <div class="choice" role="radiogroup" aria-label={t('Weiterleitung')}>
           {#each [['direct', t('Direkt')], ['countdown', t('Mit Countdown')], ['button', t('Mit „Weiter“-Knopf')]] as [m, label] (m)}
             <button type="button" role="radio" aria-checked={mode === m} class:on={mode === m} onclick={() => (mode = m)}>{label}</button>
           {/each}
@@ -211,9 +211,6 @@
   .slug .base { padding: 9px 0 9px 12px; color: var(--muted); white-space: nowrap; max-width: 70%; overflow: hidden; text-overflow: ellipsis; }
   .slug input { min-width: 8ch; border: 0; box-shadow: none; padding-left: 0; min-width: 0; background: transparent; }
   .bad-field, .slug.bad-field { border-color: var(--bad); }
-  .seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); width: fit-content; max-width: 100%; }
-  .seg button { border: 0; background: transparent; padding: 6px 12px; font-size: 13px; }
-  .seg button.on { background: var(--accent); color: var(--on-accent, #fff); }
   .two { align-items: start; }
   .two > * { flex: 1; }
   details summary { cursor: pointer; font-size: 13px; font-weight: 500; color: var(--muted); }

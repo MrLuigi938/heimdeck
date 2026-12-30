@@ -207,9 +207,10 @@ label.set-row { cursor: pointer; }
 
 /* A few choices next to each other (SetChoice). */
 .choice { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--surface-solid); padding: 2px; gap: 2px; }
-.set-ui .choice button { min-height: calc(var(--h) - 6px); border: 0; border-radius: calc(var(--r-sm) - 3px); background: none; padding: 0 12px; color: var(--muted); }
-.set-ui .choice button:hover { color: var(--text); }
-.set-ui .choice button.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); font-weight: 500; }
+.choice button { min-height: calc(var(--h-s) - 4px); font-size: 13px; border: 0; border-radius: calc(var(--r-sm) - 3px); background: none; padding: 0 12px; color: var(--muted); }
+.set-ui .choice button { min-height: calc(var(--h) - 6px); font-size: 14px; }
+.choice button:hover { color: var(--text); }
+.choice button.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); font-weight: 500; }
 
 .row { display: flex; gap: 8px; align-items: center; }
 .spacer { flex: 1; }

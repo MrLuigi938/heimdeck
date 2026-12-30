@@ -25,9 +25,10 @@
   async function load() {
     clearTimeout(retry);
     try {
-      state = await get('/state');
+      const next = await get('/state');
       // The saved setting wins over the browser language.
-      if (state.language) setLang(state.language);
+      if (next.language) await setLang(next.language);
+      state = next;
     } catch (e) {
       state = { error: e.message };
       // Started before the server (a wall tablet after a power cut): it goes on by itself.

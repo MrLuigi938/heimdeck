@@ -8,6 +8,8 @@ export const setDebug = (on) => (debug = on);
 
 export async function api(method, path, body) {
   const opts = { method, headers: { 'X-Lang': i18n.lang }, credentials: 'same-origin' };
+  // Reading never takes this long; a request that hangs must not hold up the others.
+  if (method === 'GET' && AbortSignal.timeout) opts.signal = AbortSignal.timeout(45000);
   if (body !== undefined) {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);

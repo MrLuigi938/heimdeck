@@ -18,6 +18,7 @@ export async function importFile(file, boardId) {
       toast(t('{n} Kachel(n) aus Heimdall übernommen, {m} davon mit Live-Daten', { n: res.tiles, m: res.integrations }));
     } else {
       toast(t('{n} Kachel(n) importiert', { n: res.tiles }));
+      if (res.skipped?.length) toast(t('Nicht übernommen: {list}', { list: res.skipped.join(', ') }), 'bad');
     }
     return true;
   } catch (err) {

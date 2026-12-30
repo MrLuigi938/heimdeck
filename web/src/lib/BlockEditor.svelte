@@ -118,7 +118,7 @@
     <form id="block-form" class="form" onsubmit={save}>
       {#if form.type === 'weather'}
         <div class="field"><span>{t('Daten')}</span>
-          <div class="seg">
+          <div class="choice">
             <button type="button" class="small" class:on={wsrc === 'place'} onclick={() => (wsrc = 'place')}>{t('Eigener Ort')}</button>
             <button type="button" class="small" class:on={wsrc === 'tile'} onclick={() => (wsrc = 'tile')}>{t('Aus einer Wetter-Kachel')}</button>
           </div>
@@ -129,7 +129,7 @@
             <span class="help">{t('Das Wetter kommt von Open-Meteo – kostenlos, ohne Konto und ohne Wetter-Kachel.')}</span>
           </label>
           <div class="field"><span>{t('Einheiten')}</span>
-            <div class="seg">
+            <div class="choice">
               {#each ['°C', '°F'] as u (u)}<button type="button" class="small" class:on={(form.opt.units || '°C') === u} onclick={() => (form.opt.units = u)}>{u}</button>{/each}
             </div>
           </div>
@@ -167,7 +167,7 @@
 
       {#if form.type === 'clock'}
         <div class="field"><span>{t('Zifferblatt')}</span>
-          <div class="seg">
+          <div class="choice">
             {#each [['digital', 'Digital'], ['analog', 'Analog'], ['word', 'Wortuhr']] as [v, l] (v)}
               <button type="button" class="small" class:on={form.opt.face === v} onclick={() => (form.opt.face = v)}>{t(l)}</button>
             {/each}
@@ -175,7 +175,7 @@
         </div>
         {#if form.opt.face === 'digital'}
           <div class="field"><span>{t('Ziffern')}</span>
-            <div class="seg">
+            <div class="choice">
               {#each [['thin', 'Dünn'], ['normal', 'Kräftig'], ['mono', 'Mono'], ['segment', 'Leuchtziffern']] as [v, l] (v)}
                 <button type="button" class="small" class:on={form.opt.font === v} onclick={() => (form.opt.font = v)}>{t(l)}</button>
               {/each}
@@ -207,7 +207,7 @@
         </label>
       {:else if form.type === 'text'}
         <div class="field"><span>{t('Art')}</span>
-          <div class="seg">
+          <div class="choice">
             {#each [['plain', 'Text'], ['heading', 'Überschrift'], ['note', 'Notizzettel'], ['quote', 'Zitat']] as [v, l] (v)}
               <button type="button" class="small" class:on={form.opt.look === v} onclick={() => (form.opt.look = v)}>{t(l)}</button>
             {/each}
@@ -255,7 +255,7 @@
       <fieldset class="look">
         <legend>{t('Aussehen')}</legend>
         <div class="field"><span>{t('Hintergrund')}</span>
-          <div class="seg">
+          <div class="choice">
             {#each [['card', 'Karte'], ['glass', 'Glas'], ['none', 'Ohne']] as [v, l] (v)}
               <button type="button" class="small" class:on={form.style.bg === v} onclick={() => (form.style.bg = v)}>{t(l)}</button>
             {/each}
@@ -263,7 +263,7 @@
         </div>
         {#if form.type !== 'photo'}
         <div class="field"><span>{t('Schriftgröße')}</span>
-          <div class="seg">
+          <div class="choice">
             {#each [[0.8, 'Kleiner'], [1, 'Passend'], [1.2, 'Größer'], [1.45, 'Groß']] as [v, l] (v)}
               <button type="button" class="small" class:on={form.style.scale === v} onclick={() => (form.style.scale = v)}>{t(l)}</button>
             {/each}
@@ -272,7 +272,7 @@
         {/if}
         {#if !['weather', 'agenda', 'photo', 'system', 'heatmap'].includes(form.type)}
           <div class="field"><span>{t('Ausrichtung')}</span>
-            <div class="seg">
+            <div class="choice">
               {#each [['', 'Passend'], ['left', 'Linksbündig'], ['center', 'Zentriert'], ['right', 'Rechtsbündig']] as [v, l] (v)}
                 <button type="button" class="small" class:on={form.style.align === v} onclick={() => (form.style.align = v)}>{t(l)}</button>
               {/each}
@@ -307,8 +307,6 @@
   .field { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
   .field > span { font-weight: 500; }
   .opt { font-weight: 400; }
-  .seg { display: flex; flex-wrap: wrap; gap: 4px; }
-  .seg button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text); }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
   .new-tile { justify-self: start; }
   .look { border: 1px solid var(--border); border-radius: var(--r-md); padding: 10px 12px 12px; display: grid; gap: 12px; margin: 0; }

@@ -26,11 +26,12 @@
   import Camera from './Camera.svelte';
   import Embed from './Embed.svelte';
   import Widget from './Widget.svelte';
+  import { poll } from './poll.js';
   import { tileHref, rewrite, isAppLink } from './network.svelte.js';
   import { t, i18n } from './i18n.svelte.js';
 
   // free: the tile sits in a free grid, whose size the user sets, so long content is not folded.
-  let { tile, def, status, editMode, newTab, local, uniform = false, compact = '', free = false, onEdit, dragProps } = $props();
+  let { tile, def, status, editMode, newTab, local, uniform = false, compact = '', free = false, saves = 0, onEdit, dragProps } = $props();
 
   let widget = $state(null);
   let error = $state('');
@@ -62,6 +63,7 @@
         widget = res.widget;
         error = res.error || '';
         loaded = true;
+        if (res.stale) retry = setTimeout(load, 2500); // new values are on their way
       }
     } catch (e) {
       error = e.message;
@@ -75,13 +77,16 @@
     }
   }
 
+  // What the live data depends on. As a text, because every save on the page
+  // brings new objects for all tiles, although only one of them changed.
+  let source = $derived(JSON.stringify([tile.id, tile.apiUrl, tile.url, tile.integration, tile.config, tile.secretsSet, tile.hide, saves, i18n.lang]));
   $effect(() => {
     if (!live) return;
-    tile.id; def?.refresh; tile.apiUrl; tile.url; tile.integration; tile.config; tile.secretsSet; i18n.lang; // reload when the tile or language changes
+    source;
     loaded = false;
     load();
-    const timer = setInterval(() => document.visibilityState === 'visible' && load(), (def?.refresh || 15) * 1000);
-    return () => { clearInterval(timer); clearTimeout(retry); };
+    const stop = poll(load, def?.refresh || 15);
+    return () => { stop(); clearTimeout(retry); };
   });
 
   async function action(a) {

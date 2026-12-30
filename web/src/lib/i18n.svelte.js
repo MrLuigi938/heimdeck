@@ -1,7 +1,9 @@
 // Translations for the web interface. German is the source language: the
 // code calls t('German text') and gets the English version when English is
 // selected. {name} placeholders are filled from the second argument.
-import { en } from './en.js';
+// Each language is a file of its own, fetched when it is needed.
+const LANGS = { en: () => import('./en.js').then((m) => m.en) };
+const texts = { de: {} };
 
 const KEY = 'heimdeck-lang';
 
@@ -15,13 +17,14 @@ function initial() {
   return (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en';
 }
 
-export const i18n = $state({ lang: initial() });
-document.documentElement.lang = i18n.lang;
+export const i18n = $state({ lang: 'de' });
 
-export function setLang(lang) {
-  if (lang !== 'de' && lang !== 'en') return;
-  i18n.lang = lang;
-  document.documentElement.lang = lang;
+// The language of the browser, before anything is shown.
+export const startLang = () => useLang(initial());
+
+export async function setLang(lang) {
+  if (lang !== 'de' && !LANGS[lang]) return;
+  if (!(await useLang(lang))) return;
   try {
     localStorage.setItem(KEY, lang);
   } catch {
@@ -29,8 +32,21 @@ export function setLang(lang) {
   }
 }
 
+async function useLang(lang) {
+  if (!texts[lang]) {
+    try {
+      texts[lang] = await LANGS[lang]();
+    } catch {
+      return false; // no connection: it stays with the language it has
+    }
+  }
+  i18n.lang = lang;
+  document.documentElement.lang = lang;
+  return true;
+}
+
 export function t(text, vars) {
-  let out = i18n.lang === 'en' ? (en[text] ?? text) : text;
+  let out = texts[i18n.lang]?.[text] ?? text;
   if (vars) out = out.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
   return out;
 }

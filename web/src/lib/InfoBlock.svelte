@@ -1,6 +1,7 @@
 <script>
   import Sym from './Sym.svelte';
   import { get } from './api.js';
+  import { poll } from './poll.js';
   import { t, i18n } from './i18n.svelte.js';
   import { BLOCK_TYPES, shapeOf, ownWeather } from './infoBlocks.js';
   import ClockBlock from './ClockBlock.svelte';
@@ -30,10 +31,13 @@
   let widget = $state(null);
   let error = $state('');
   let loaded = $state(false);
+  // The heatmap fetches its own values.
+  let path = $derived(
+    !def?.source || block.type === 'heatmap' || (own ? !block.opt.place : !source) ? ''
+      : own ? `/blocks/weather?${new URLSearchParams({ place: block.opt.place, units: block.opt.units || '°C' })}` : `/tiles/${source.id}/widget`,
+  );
   $effect(() => {
-    // The heatmap fetches its own values.
-    if (!def?.source || block.type === 'heatmap' || (own ? !block.opt.place : !source)) return;
-    const path = own ? `/blocks/weather?${new URLSearchParams({ place: block.opt.place, units: block.opt.units || '°C' })}` : `/tiles/${source.id}/widget`;
+    if (!path) return;
     i18n.lang;
     let stopped = false;
     let retry;
@@ -47,6 +51,7 @@
         }
         widget = res.widget;
         error = res.error || '';
+        if (res.stale) retry = setTimeout(load, 2500); // new values are on their way
       } catch (e) {
         if (!stopped) error = e.message;
       }
@@ -56,10 +61,10 @@
     widget = null;
     load();
     // The server keeps weather for ten minutes and calendars for fifteen.
-    const timer = setInterval(() => document.visibilityState === 'visible' && load(), 120000);
+    const stop = poll(load, 120);
     return () => {
       stopped = true;
-      clearInterval(timer);
+      stop();
       clearTimeout(retry);
     };
   });

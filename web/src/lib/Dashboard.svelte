@@ -2,19 +2,14 @@
   import BoardIcon from './BoardIcon.svelte';
   import SymText from './SymText.svelte';
   import Sym from './Sym.svelte';
+  import Lazy, { fetchAhead } from './Lazy.svelte';
   import { get, post, put, del, setDebug } from './api.js';
   import { toast } from './toast.svelte.js';
   import Tile from './Tile.svelte';
   import FreeGrid, { byPosition } from './FreeGrid.svelte';
   import Search from './Search.svelte';
-  import TileEditor from './TileEditor.svelte';
-  import Discover from './Discover.svelte';
   import { importFile } from './importFile.js';
   import { browserNotify, checkAlerts } from './browserNotify.svelte.js';
-  import Settings from './Settings.svelte';
-  import Welcome from './Welcome.svelte';
-  import Tour from './Tour.svelte';
-  import GroupEditor from './GroupEditor.svelte';
   import Uptime from './Uptime.svelte';
   import Credit from './Credit.svelte';
   import { network, isLocal, setOverride, detectLocal } from './network.svelte.js';
@@ -28,22 +23,17 @@
   import { liveOf } from './live.js';
   import Ambient from './Ambient.svelte';
   import { setMotion } from './slowMotion.js';
-  import AiChat from './AiChat.svelte';
-  import SeasonFx from './SeasonFx.svelte';
-  import DisplayMode from './DisplayMode.svelte';
   import PageGrid, { readingOrder } from './PageGrid.svelte';
   import { freeSpot } from './FreeGrid.svelte';
   import InfoBlock from './InfoBlock.svelte';
   import JumpBarBlock from './JumpBarBlock.svelte';
-  import BlockEditor from './BlockEditor.svelte';
-  import LayoutDialog from './LayoutDialog.svelte';
-  import WallMode from './WallMode.svelte';
   import { wall } from './wall.svelte.js';
   import { undoStack } from './undo.svelte.js';
   import { applyTemplate, shareLayout, tighten } from './pageTemplates.js';
   import { BLOCK_TYPES, HIDEABLE, CHART_SOURCES, SYSTEM_SOURCES, blockOf, newBlockId, textRows } from './infoBlocks.js';
   import { confirmDialog } from './dialog.svelte.js';
   import { offerForget } from './forget.js';
+  import { poll } from './poll.js';
   import { onDestroy, tick, untrack } from 'svelte';
 
   let data = $state(null);
@@ -337,19 +327,23 @@
 
   async function loadStatus() {
     try {
-      status = await get('/status');
+      const next = await get('/status');
+      await firstLoad; // the alerts name the tiles
+      status = next;
       checkAlerts(status, (data?.groups || []).flatMap((g) => g.tiles || []));
     } catch {
       /* ignore, retried */
     }
   }
 
-  load().then(loadStatus);
+  const firstLoad = load().then(fetchAhead);
+  loadStatus();
   $effect(() => {
     // With browser notifications on, keep polling in background tabs too.
-    const s = setInterval(() => (document.visibilityState === 'visible' || browserNotify.on) && loadStatus(), 30000);
+    const stop = poll(loadStatus, 30);
+    const s = setInterval(() => document.visibilityState !== 'visible' && browserNotify.on && loadStatus(), 30000);
     const c = setInterval(() => (now = new Date()), 15000);
-    return () => { clearInterval(s); clearInterval(c); };
+    return () => { stop(); clearInterval(s); clearInterval(c); };
   });
 
   // Theme, accent colour and background follow the settings; a dashboard can have its own theme.
@@ -788,7 +782,7 @@
   let pageGrid = $state();
   let activeLayout = $derived(draft ? draft.layout : ownLayout || layouts.all || null);
   let freeOn = $derived(activeLayout?.mode === 'free');
-  let freePage = $derived(freeOn && device !== 'phone' && !display && allTiles.length > 0);
+  let freePage = $derived(freeOn && device !== 'phone' && !display && (allTiles.length > 0 || Object.keys(activeLayout?.blocks || {}).length > 0));
   let pagePositions = $derived(activeLayout ? (device === 'tablet' && activeLayout.tablet) || activeLayout.desktop || {} : {});
   // Groups in the order of the free layout (phones and the jump list follow it).
   let orderedGroups = $derived(freeOn ? [...boardGroups].sort((a, b) => readingOrder(pagePositions)('g' + a.id, 'g' + b.id)) : boardGroups);
@@ -1100,7 +1094,10 @@
   // How a block looks follows its size.
   const searchShape = (it) => (it.w <= 1 ? 'icon' : it.h >= 5 ? 'panel' : 'field');
 
+  // How often a tile was saved here: its live data is fetched again (a new key does not show in the tile).
+  let saves = $state({});
   function saved(opts) {
+    if (editing?.id) saves[editing.id] = (saves[editing.id] || 0) + 1;
     if (!opts?.keepOpen) {
       editing = null;
       editingGroup = null;
@@ -1403,7 +1400,7 @@
               {/if}
               {#each group.tiles as tile (tile.id)}
                 <div class="slot" class:drop={dropTarget === tile.id && dragging !== tile.id} class:dragging={dragging === tile.id}>
-                  <Tile {tile} def={defs[tile.integration]} status={status[tile.id]} {editMode} {newTab} {local} uniform={isUniform(group)} compact={compactOf(group)}
+                  <Tile {tile} def={defs[tile.integration]} status={status[tile.id]} {editMode} {newTab} {local} uniform={isUniform(group)} compact={compactOf(group)} saves={saves[tile.id] || 0}
                     onEdit={readOnly ? null : () => (editing = tile)} dragProps={dragPropsFor(tile, group)} />
                 </div>
               {/each}
@@ -1467,7 +1464,7 @@
   </div>
 
   {#if display && pageEl}
-    <DisplayMode page={pageEl} boards={displayBoards} {board} tiles={allTiles} weatherTile={displayWeather} {status}
+    <Lazy part="DisplayMode" page={pageEl} boards={displayBoards} {board} tiles={allTiles} weatherTile={displayWeather} {status}
       onSwitch={switchBoard} onExit={leaveDisplay} onReconnect={() => { load(); loadStatus(); }} />
   {/if}
   {#if showJumpButton && !display}
@@ -1491,41 +1488,41 @@
     {/if}
   {/if}
   {#if wall.on && !display}
-    <WallMode page={pageEl} weather={wallWeather} source={tileById[wallWeather?.tile] || null} pictures={wallPictures} busy={arranging || editMode || !!editing || !!editingGroup} />
+    <Lazy part="WallMode" page={pageEl} weather={wallWeather} source={tileById[wallWeather?.tile] || null} pictures={wallPictures} busy={arranging || editMode || !!editing || !!editingGroup} />
   {/if}
   {#if layoutDialog && draft}
-    <LayoutDialog onUse={useTemplate} onExport={exportLayout} onClose={() => (layoutDialog = false)} />
+    <Lazy part="LayoutDialog" onUse={useTemplate} onExport={exportLayout} onClose={() => (layoutDialog = false)} />
   {/if}
   {#if blockEdit && draft}
-    <BlockEditor block={blockEdit.id ? draft.layout.blocks?.[blockEdit.id] : null} sources={blockSources} {photoTiles} onSave={saveBlock} onClose={() => (blockEdit = null)}
+    <Lazy part="BlockEditor" block={blockEdit.id ? draft.layout.blocks?.[blockEdit.id] : null} sources={blockSources} {photoTiles} onSave={saveBlock} onClose={() => (blockEdit = null)}
       onNewTile={readOnly ? null : newSourceTile} />
   {/if}
   {#if editing}
-    <TileEditor tile={editing} groups={groupOptions} integrations={data.integrations} onClose={() => { editing = null; discoverAfterSave = false; }} onSaved={saved} />
+    <Lazy part="TileEditor" tile={editing} groups={groupOptions} integrations={data.integrations} onClose={() => { editing = null; discoverAfterSave = false; }} onSaved={saved} />
   {/if}
   {#if live}<Ambient {live} mode={themeMode} overlay={onPicture} />{/if}
   {#if season}
-    {#key season}<SeasonFx {season} />{/key}
+    {#key season}<Lazy part="SeasonFx" {season} />{/key}
   {/if}
   {#if showDiscover}
-    <Discover groups={boardGroups.filter((g) => !g.locked)} boardId={board?.id} onClose={() => (showDiscover = false)} onSaved={saved} />
+    <Lazy part="Discover" groups={boardGroups.filter((g) => !g.locked)} boardId={board?.id} onClose={() => (showDiscover = false)} onSaved={saved} />
   {/if}
   {#if editingGroup}
-    <GroupEditor group={editingGroup} {boards} onClose={() => (editingGroup = null)} onSaved={saved} />
+    <Lazy part="GroupEditor" group={editingGroup} {boards} onClose={() => (editingGroup = null)} onSaved={saved} />
   {/if}
   {#if chat && data?.ai}
-  <AiChat ai={data.ai} start={chat.start} layout={settings.aiChatLayout === 'side' ? 'side' : 'window'} userId={data.userId} onClose={() => (chat = null)} />
+  <Lazy part="AiChat" ai={data.ai} start={chat.start} layout={settings.aiChatLayout === 'side' ? 'side' : 'window'} userId={data.userId} onClose={() => (chat = null)} />
 {/if}
 {#if showSettings}
-    <Settings {settings} {boards} boardId={board?.id} section={settingsSection} update={data.update} version={data.version} system={data.system} notify={data.notify} docker={data.docker} username={data.username} role={data.role} sso={data.sso} ai={data.ai} {photoTiles} groups={data.groups} debug={data.debug} debugForced={data.debugForced} onSwitchBoard={switchBoard} onClose={() => (showSettings = false)} onSaved={saved}
+    <Lazy part="Settings" {settings} {boards} boardId={board?.id} section={settingsSection} update={data.update} version={data.version} system={data.system} notify={data.notify} docker={data.docker} username={data.username} role={data.role} sso={data.sso} ai={data.ai} {photoTiles} groups={data.groups} debug={data.debug} debugForced={data.debugForced} onSwitchBoard={switchBoard} onClose={() => (showSettings = false)} onSaved={saved}
       onTour={() => { showSettings = false; editMode = false; setTimeout(() => (touring = true), 150); }} />
   {/if}
   {#if showWelcome}
-    <Welcome username={data.username} background={settings.background || ''} mode={themeMode} discover={data.docker ? 'docker' : data.proxmox ? 'proxmox' : ''}
+    <Lazy part="Welcome" username={data.username} background={settings.background || ''} mode={themeMode} discover={data.docker ? 'docker' : data.proxmox ? 'proxmox' : ''}
       onBackground={chooseBackground} onDone={finishWelcome} />
   {/if}
   {#if touring}
-    <Tour onDone={() => (touring = false)} onAdd={firstTileGroup ? () => (editing = { groupId: firstTileGroup.id }) : null} />
+    <Lazy part="Tour" onDone={() => (touring = false)} onAdd={firstTileGroup ? () => (editing = { groupId: firstTileGroup.id }) : null} />
   {/if}
   {#if showKeys}
     <Modal title={t('Tastenkürzel')} onClose={() => (showKeys = false)}>

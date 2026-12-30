@@ -110,6 +110,13 @@
   const phone = () => matchMedia('(max-width: 640px)').matches;
   // svelte-ignore state_referenced_locally
   let current = $state(all.some((x) => x.id === section) ? section : phone() ? '' : 'general');
+  // Opened on a narrow window (the list only) and then widened: show an area.
+  $effect(() => {
+    const m = matchMedia('(max-width: 640px)');
+    const wide = () => !m.matches && !current && (current = 'general');
+    m.addEventListener('change', wide);
+    return () => m.removeEventListener('change', wide);
+  });
   let area = $derived(all.find((x) => x.id === current));
   let lookPage = $state('theme');
   let pane;

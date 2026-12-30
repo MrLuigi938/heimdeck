@@ -1,6 +1,7 @@
 <script>
   import Sym from './Sym.svelte';
   import { get, faviconUrl } from './api.js';
+  import { poll } from './poll.js';
   import Icon from './Icon.svelte';
   import { t, locale } from './i18n.svelte.js';
 
@@ -45,8 +46,7 @@
     if (!prefs.open) return;
     prefs.range;
     load();
-    const t = setInterval(() => document.visibilityState === 'visible' && load(), 60000);
-    return () => clearInterval(t);
+    return poll(load, 60);
   });
 
   let byId = $derived(Object.fromEntries(tiles.map((tile) => [tile.id, tile])));
@@ -105,7 +105,7 @@
       {/if}
     </button>
     {#if prefs.open}
-      <div class="seg on-bg">
+      <div class="choice">
         <button class:on={prefs.range === '24h'} onclick={() => setRange('24h')}>{t('24 Std.')}</button>
         <button class:on={prefs.range === '72h'} onclick={() => setRange('72h')}>{t('3 Tage')}</button>
       </div>
@@ -168,16 +168,15 @@
 
 <style>
   .uptime { display: grid; gap: 12px; }
+  .choice button { white-space: nowrap; }
   .head { display: flex; align-items: center; gap: 8px; min-height: 30px; }
   .title { background: none; border: 0; padding: 0; font-size: 13px; color: var(--muted); font-weight: 600; display: flex; gap: 8px; align-items: center; }
   .chev { width: 10px; }
   .sum { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12px; padding: 1px 8px; border-radius: var(--r-xs); background: var(--surface-2); }
   .bell { width: 30px; height: 30px; padding: 0; color: var(--muted); flex: none; margin-left: auto; }
-  .seg + .bell { margin-left: 0; }
+  .choice { margin-left: auto; }
+  .choice + .bell { margin-left: 0; }
   .bell:hover { color: var(--accent-text); }
-  .seg { margin-left: auto; display: flex; border: 1px solid var(--border); border-radius: var(--r-sm); overflow: hidden; }
-  .seg button { border: 0; border-radius: 0; padding: 4px 10px; font-size: 12.5px; background: transparent; color: var(--muted); }
-  .seg button.on { background: var(--surface-2); color: var(--text); }
   .body { padding: 8px 16px 12px; display: grid; }
   .row-u { display: grid; grid-template-columns: minmax(120px, 200px) minmax(0, 1fr) 170px; gap: 16px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border); }
   .row-u:first-child { border-top: 0; }
