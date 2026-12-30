@@ -20,6 +20,7 @@
   import SetSwitch from './SetSwitch.svelte';
   import Users from './Users.svelte';
   import Rules from './Rules.svelte';
+  import SettingsConnect from './SettingsConnect.svelte';
 
   // The settings window: the areas on the left, the open one on the right.
   // Each area is a component of its own (Settings….svelte), built from the
@@ -90,6 +91,7 @@
     { title: 'Meldungen und Abläufe', items: [
       { id: 'notify', label: 'Benachrichtigungen', icon: 'glocke' },
       { id: 'auto', label: 'Automationen', icon: 'blitz' },
+      { id: 'connect', label: 'Externe Programme', icon: 'stecker' },
     ] },
     { title: 'Konto und Gerät', items: [
       { id: 'account', label: 'Konto und Sicherung', icon: 'mensch' },
@@ -206,6 +208,7 @@
           {/if}
         </section>
       {/if}
+      <section hidden={current !== 'connect'} bind:this={sectionEls.connect}><SettingsConnect active={current === 'connect'} canRun={allowed.auto} /></section>
       <section hidden={current !== 'account'} bind:this={sectionEls.account}><SettingsAccount {ctx} {username} {admin} {sso} {boards} {boardId} /></section>
       <section hidden={current !== 'keys'} bind:this={sectionEls.keys}><SettingsKeys {ctx} {settings} /></section>
       <section hidden={current !== 'wall'} bind:this={sectionEls.wall}><SettingsDevice /></section>

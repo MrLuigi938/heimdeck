@@ -17,6 +17,7 @@
   import WfSteps from './WfSteps.svelte';
   import WfSentence from './WfSentence.svelte';
   import WfCanvas from './WfCanvas.svelte';
+  import Flags from './Flags.svelte';
   import { portal } from './portal.js';
 
   let { active = false, ai = null } = $props();
@@ -26,6 +27,8 @@
   let values = $state({});
   let running = $state({});
   let telegram = $state(false);
+  let flags = $state([]);
+  let logOf = $state(''); // the log of one workflow only
   let tiles = $state(null);
   let editing = $state(null);
   let saving = $state(false);
@@ -82,6 +85,7 @@
       values = r.values;
       running = r.running || {};
       telegram = r.telegram;
+      flags = r.flags || [];
     } catch (e) {
       toast(e.message, 'bad');
     }
@@ -315,6 +319,9 @@
     if (i >= 0) editing.only.days.splice(i, 1);
     else editing.only.days.push(d);
   }
+  const shownLog = $derived(log.filter((e) => !logOf || e.rule === logOf).slice(0, 30));
+  const clock = (unix) => new Date(unix * 1000).toLocaleTimeString(i18n.lang);
+  const took = (s) => (s < 60 ? t('{n} Sek.', { n: s }) : t('{n} Min.', { n: Math.round(s / 60) }));
   const when = (unix) => new Date(unix * 1000).toLocaleString(i18n.lang, { dateStyle: 'short', timeStyle: 'short' });
 </script>
 
@@ -416,14 +423,29 @@
       </div>
     {/if}
 
+    <Flags bind:flags used={rules} />
+
     {#if log.length}
-      <h4>{t('Protokoll')}</h4>
+      <h4>{t('Protokoll')}
+        <select class="joinsel" bind:value={logOf} aria-label={t('Protokoll von')}>
+          <option value="">{t('alle Workflows')}</option>
+          {#each rules.filter((r) => log.some((e) => e.rule === r.id)) as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
+        </select>
+      </h4>
       <ul class="log">
-        {#each log.slice(0, 20) as e (e.at + e.rule + e.result)}
+        {#each shownLog as e (e.at + e.rule + e.result)}
           <li class:bad={!e.ok}>
             <span class="muted">{when(e.at)}</span> <strong>{e.name}</strong>
             {#if !e.ok}<span class="errbadge" title={t('Mindestens ein Schritt hat nicht geklappt – die markierten Zeilen sagen, welcher und warum.')}><Sym n="warnung" /> {t('Fehler')}</span>{/if}
-            – <SymText text={(e.why ? e.why + ': ' : '') + e.result} />
+            {#if e.steps?.length > 1}
+              – <SymText text={e.why || ''} />
+              <details>
+                <summary>{t('{n} Schritte', { n: e.steps.length })}{e.took ? ' · ' + took(e.took) : ''}</summary>
+                <ol>{#each e.steps as s, i (i)}<li class:bad={s.text.startsWith('⚠')}><span class="muted">{clock(s.at)}</span> <SymText text={s.text} /></li>{/each}</ol>
+              </details>
+            {:else}
+              – <SymText text={(e.why ? e.why + ': ' : '') + e.result} />
+            {/if}
           </li>
         {/each}
       </ul>
@@ -488,7 +510,14 @@
         {/each}
         {#if editing.triggers.length < 5}<button class="small" onclick={() => editing.triggers.push(blankTrigger())}>＋ {t('Auslöser')}</button>{/if}
 
-        <h4>{t('Nur wenn …')} <span class="sub">{t('alle müssen gelten – optional')}</span></h4>
+        <h4>{t('Nur wenn …')}
+          {#if editing.conds.length > 1}
+            <select class="joinsel" bind:value={editing.anyCond} aria-label={t('Verknüpfung der Bedingungen')}>
+              <option value={false}>{t('und – alle müssen gelten')}</option>
+              <option value={true}>{t('oder – eine davon reicht')}</option>
+            </select>
+          {:else}<span class="sub">{t('optional')}</span>{/if}
+        </h4>
         {#each editing.conds as c, i (i)}
           <div class="block">
             <button class="small ghost x" onclick={() => editing.conds.splice(i, 1)} aria-label={t('Entfernen')} title={t('Entfernen')}><Sym n="kreuz" /></button>
@@ -515,6 +544,8 @@
 
 <style>
   .rules { display: grid; gap: 10px; }
+  .log details > summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+  .log ol { list-style: none; margin: 4px 0 2px; padding: 0 0 0 10px; border-left: 2px solid var(--border); display: grid; gap: 2px; }
   /* Name and buttons in the head line, what the workflow does below over the whole width. */
   .rule { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "sw name act" ". body body"; gap: 4px 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); }
   .rule .switch { grid-area: sw; padding-top: 0; }

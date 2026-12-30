@@ -40,11 +40,12 @@
   });
 
   // ---- the drawing, worked out from the workflow ----
-  const tone = (s) => (s.kind === 'wait' ? 'neutral' : s.kind === 'if' ? 'cond' : 'act');
-  const kindName = (s) => ({ notify: t('Nachricht'), button: t('Knopf'), http: t('Adresse aufrufen'), scene: t('Szene'), wait: t('Warten'), if: t('Wenn … sonst') })[s.kind] || t('Schritt');
+  const tone = (s) => (s.kind === 'wait' || s.kind === 'until' ? 'neutral' : s.kind === 'if' ? 'cond' : 'act');
+  const kindName = (s) => ({ notify: t('Nachricht'), button: t('Knopf'), http: t('Adresse aufrufen'), scene: t('Szene'), wait: t('Warten'), until: t('Warten, bis'), ask: t('Frage'), ai: t('KI-Text'), flag: t('Merker'), if: t('Wenn … sonst') })[s.kind] || t('Schritt');
   const stepLabel = (s) => {
     if (s.kind === 'http') return (s.method || 'POST') + ' ' + (hostOf(s.url) || '…');
-    if (s.kind === 'if') return condText(s.if || {}, tiles);
+    if (s.kind === 'if' || s.kind === 'until') return condText(s.if || {}, tiles);
+    if (s.kind === 'ai') return s.text || '…';
     if (s.kind === 'notify') return s.text || (s.report ? t('Lagebericht') : t('Nachricht'));
     return stepText(s, tiles, scenes);
   };
@@ -89,7 +90,7 @@
     // conditions, one after the other
     wf.conds.forEach((c, i) => {
       const held = on ? live.condList?.[i] : null;
-      nodes.push({ key: 'c' + i, sel: { kind: 'cond', i }, ...P(col, -H / 2), tone: 'cond', kind: t('Nur wenn'), icon: 'haken', label: condText(c, tiles), mark: held === true ? 'ok' : held === false ? 'no' : '' });
+      nodes.push({ key: 'c' + i, sel: { kind: 'cond', i }, ...P(col, -H / 2), tone: 'cond', kind: i && wf.anyCond ? t('Oder wenn') : t('Nur wenn'), icon: 'haken', label: condText(c, tiles), mark: held === true ? 'ok' : held === false ? 'no' : '' });
       for (const p of prev) edges.push({ from: p, to: 'c' + i });
       prev = ['c' + i];
       col++;
@@ -423,6 +424,9 @@
     { kind: 'http', icon: 'globus', label: t('Adresse'), tone: 'act' },
     { kind: 'scene', icon: 'szene', label: t('Szene'), tone: 'act' },
     { kind: 'wait', icon: 'sanduhr', label: t('Warten'), tone: 'neutral' },
+    { kind: 'until', icon: 'sanduhr', label: t('Warten, bis'), tone: 'neutral' },
+    { kind: 'ask', icon: 'frage', label: t('Frage'), tone: 'act' },
+    { kind: 'flag', icon: 'flagge', label: t('Merker'), tone: 'act' },
     { kind: 'if', icon: 'zweig', label: t('Wenn … sonst'), tone: 'cond' },
   ];
   let dragKind = $state('');

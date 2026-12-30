@@ -115,10 +115,10 @@
     {#if wf.conds.length}
       <span class="w">{t('und nur wenn')}</span>
       {#each wf.conds as c, i (i)}
-        {#if i > 0}<span class="w">{t('und')}</span>{/if}
+        {#if i > 0}<button class="joiner" onclick={() => (wf.anyCond = !wf.anyCond)} title={t('Zwischen „oder“ und „und“ wechseln')}>{wf.anyCond ? t('oder') : t('und')}</button>{/if}
         <button class="chip cond" class:sel={same(sel, { kind: 'cond', i })} onclick={() => pick({ kind: 'cond', i })}><Sym n="haken" /> {condText(c, tiles)}</button>
       {/each}
-      {#if wf.conds.length < 5}<button class="chip add" onclick={addCond}>{t('und …')}</button>{/if}
+      {#if wf.conds.length < 5}<button class="chip add" onclick={addCond}>{wf.anyCond ? t('oder …') : t('und …')}</button>{/if}
     {:else}
       <button class="chip add" onclick={addCond}>＋ {t('nur wenn …')}</button>
     {/if}
