@@ -1,6 +1,6 @@
 <script>
   import Sym from './Sym.svelte';
-  import { get, post, faviconUrl } from './api.js';
+  import { lines, post, faviconUrl } from './api.js';
   import { toast } from './toast.svelte.js';
   import Icon from './Icon.svelte';
   import Widget from './Widget.svelte';
@@ -22,7 +22,7 @@
   // shape (free page layout): 'field' as usual, 'icon' a button that opens the
   // search window, 'panel' a tall panel with the field on top and the hits
   // below it (the groups to jump to while nothing is typed).
-  let { ai = null, onAskAI = null, tiles, elsewhere = [], sections = [], onJump = null, defs = {}, view: chosenView = 'window', jumpTop = false, history = true, newTab, searchEngine, searchUrl, hasSearchServices, local, boardId, shortcut = '/', shape = 'field' } = $props();
+  let { ai = null, onAskAI = null, tiles, elsewhere = [], sections = [], onJump = null, defs = {}, view: chosenView = 'window', jumpTop = false, history = true, cursor = false, newTab, searchEngine, searchUrl, hasSearchServices, local, boardId, shortcut = '/', shape = 'field' } = $props();
   let view = $derived(shape === 'panel' ? 'list' : shape === 'icon' ? 'window' : chosenView);
 
   // The search window opens right under the field when the field is in view
@@ -133,6 +133,7 @@
     open = true;
     clearTimeout(timer);
     seq++; // an answer still under way is for the old text
+    stop?.abort();
     searchError = '';
     const term = parsed.term;
     if (term.length < 2 || !hasSearchServices) {
@@ -141,20 +142,62 @@
       return;
     }
     loading = true;
-    timer = setTimeout(async () => {
-      const my = ++seq;
-      try {
-        const res = await get('/search?q=' + encodeURIComponent(term) + (boardId ? '&board=' + boardId : ''));
-        if (my === seq) results = res;
-      } catch (e) {
-        if (my === seq) {
-          results = [];
-          searchError = e.message;
-        }
-      }
-      if (my === seq) loading = false;
-    }, 350);
+    waiting = [];
+    held = false;
+    // Searched a moment ago (a letter deleted again): the hits stand there at once and are renewed.
+    const known = kept.get(term.toLowerCase());
+    if (known && Date.now() - known.at < 120000) results = known.list;
+    timer = setTimeout(() => ask(term), 180);
   }
+
+  // The hits come service by service; each is shown as soon as it is there.
+  const kept = new Map(); // term → { at, list }
+  let stop = null; // ends the search under way, also in the services
+  let waiting = $state([]); // tiles that have not answered yet
+  let held = false; // the user is choosing: later hits go to the end, nothing moves under the pointer
+  async function ask(term) {
+    const my = ++seq;
+    stop?.abort();
+    stop = new AbortController();
+    let fresh = !kept.has(term.toLowerCase()); // hits of the text before stay until the first new ones
+    const got = new Set();
+    const add = (g) => {
+      got.add(g.tileId);
+      waiting = waiting.filter((id) => id !== g.tileId);
+      const list = fresh ? [] : [...results];
+      fresh = false;
+      const at = list.findIndex((x) => x.tileId === g.tileId);
+      if (at >= 0) list[at] = g;
+      else {
+        const before = held ? -1 : list.findIndex((x) => x.rank > g.rank);
+        before < 0 ? list.push(g) : list.splice(before, 0, g);
+      }
+      results = list;
+    };
+    try {
+      await lines('/search?stream=1&q=' + encodeURIComponent(term) + (boardId ? '&board=' + boardId : ''), stop.signal, (x) => {
+        if (my !== seq) return;
+        if (x.asked) waiting = x.asked;
+        else add(x);
+      });
+      if (my !== seq) return;
+      results = results.filter((g) => got.has(g.tileId));
+      kept.set(term.toLowerCase(), { at: Date.now(), list: results });
+      if (kept.size > 30) kept.delete(kept.keys().next().value);
+    } catch (e) {
+      if (my !== seq) return;
+      if (!got.size) results = [];
+      searchError = e.message;
+    }
+    waiting = [];
+    loading = false;
+  }
+  // "Noch offen: Paperless, Sonarr" – which services the search still waits for.
+  let waitText = $derived.by(() => {
+    const names = [...new Set(waiting.map((id) => tileById[id]?.name).filter(Boolean))];
+    if (!names.length || !results.length) return t('Suche in deinen Diensten …');
+    return t('Warte noch auf {names}', { names: names.slice(0, 2).join(', ') + (names.length > 2 ? ` +${names.length - 2}` : '') });
+  });
 
   // Recent searches (this browser only), shown in the window while the field is empty.
   const RECENT = 'heimdeck-recent-searches';
@@ -209,6 +252,7 @@
   function reset({ focus = false } = {}) {
     clearTimeout(timer);
     seq++;
+    stop?.abort();
     q = '';
     results = [];
     loading = false;
@@ -249,13 +293,13 @@
   }
 
   // Clicking the field in the window view: anchored under it; on phones the full-screen window.
-  // The cursor waits in the field when the page loads (start page, a new tab
+  // If chosen in the settings, the cursor waits in the field when the page loads (start page, a new tab
   // through the Chrome extension, see extras/chrome-newtab), quietly: the window
   // opens with the first letter or a click. Not on phones and tablets – the
   // keyboard would pop up – and not when something else already has the focus.
   let quiet = false;
   $effect(() => {
-    if (!input || shape === 'icon' || phone() || matchMedia('(pointer: coarse)').matches) return;
+    if (!cursor || !input || shape === 'icon' || phone() || matchMedia('(pointer: coarse)').matches) return;
     if (document.activeElement && document.activeElement !== document.body) return;
     quiet = true;
     input.focus({ preventScroll: true });
@@ -437,7 +481,7 @@
 {/if}
 
 {#if windowOpen}
-  <SearchWindow bind:this={win} bind:q {ai} onAskAI={(question, hits) => { reset(); onAskAI?.(question, hits); }} {anchored} {input} {parsed} {tileHits} {groupHits} sections={onJump ? sections : []} {groups} {loading} {searchError} {noHits} {tileById} {defs} {tiles} {local} {newTab} {recent} {hasSearchServices}
+  <SearchWindow bind:this={win} {waitText} onHold={() => (held = true)} bind:q {ai} onAskAI={(question, hits) => { reset(); onAskAI?.(question, hits); }} {anchored} {input} {parsed} {tileHits} {groupHits} sections={onJump ? sections : []} {groups} {loading} {searchError} {noHits} {tileById} {defs} {tiles} {local} {newTab} {recent} {hasSearchServices}
     {onInput} {makeAction} {webSearch} {openUrl} onJump={jump} onForget={forget} onClose={() => reset()}
     {shortOffer} link={pasted} onShorten={shorten} />
 {/if}

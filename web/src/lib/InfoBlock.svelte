@@ -69,18 +69,20 @@
     };
   });
 
+  // A sticky note is its own surface; a card behind the tilted paper would show at its corners.
+  let bg = $derived(block.type === 'text' && block.opt?.look === 'note' ? 'none' : style.bg);
   const ALIGN = { left: 'flex-start', center: 'center', right: 'flex-end' };
   // The chart chosen in a chart block (or the tile's first one).
   let chart = $derived(block.type === 'chart' ? widget?.charts?.find((c) => c.id === block.opt?.chart) || widget?.charts?.[0] || null : null);
 </script>
 
-<div class="ib bg-{style.bg} type-{block.type}" class:card={style.bg === 'card'} style:--ib-scale={style.scale || 1} style:--ib-accent={style.accent || null} style:--ib-align={style.align || null} style:--ib-items={ALIGN[style.align] || null}>
+<div class="ib bg-{bg} type-{block.type}" class:card={bg === 'card'} style:--ib-scale={style.scale || 1} style:--ib-accent={style.accent || null} style:--ib-align={style.align || null} style:--ib-items={ALIGN[style.align] || null}>
   {#if block.type === 'clock'}
     <ClockBlock opt={block.opt} {shape} {greeting} />
   {:else if block.type === 'status'}
     <StatusBlock tiles={boardTiles} {status} {groups} {shape} {onJump} />
   {:else if block.type === 'text'}
-    <TextBlock opt={block.opt} {shape} />
+    <TextBlock opt={block.opt} {shape} {onSetup} />
   {:else if block.type === 'countdown'}
     <CountdownBlock opt={block.opt} {shape} />
   {:else if block.type === 'photo'}

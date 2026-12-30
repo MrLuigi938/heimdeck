@@ -11,6 +11,36 @@
   let busy = $state('');
   let expanded = $state(false);
 
+  // The boxes of the values fill their rows evenly: six in two rows of three
+  // rather than five and one. A long value ("16,0 GB / 31,1 GB") takes two places.
+  let statsW = $state(0);
+  const long = (s) => [...String(s.value ?? '')].length > 11;
+  let statCols = $derived.by(() => {
+    if (!statsW || !widget?.stats?.length) return 0;
+    const most = Math.max(1, Math.floor((statsW + 6) / 112));
+    const units = widget.stats.reduce((n, s) => n + (long(s) && most > 1 ? 2 : 1), 0);
+    return Math.max(widget.stats.some(long) && most > 1 ? 2 : 1, Math.ceil(units / Math.ceil(units / most)));
+  });
+  // How many columns each box takes: placed as the grid does it (first free
+  // place), then the last one of the last row fills what is left of that row.
+  let spans = $derived.by(() => {
+    if (!statCols) return [];
+    const free = []; // row → free from this column on, and holes before it
+    const at = widget.stats.map((s) => {
+      const n = statCols > 1 && long(s) ? 2 : 1;
+      for (let y = 0; ; y++) {
+        free[y] ??= Array(statCols).fill(true);
+        for (let x = 0; x + n <= statCols; x++) {
+          if (!free[y].slice(x, x + n).every(Boolean)) continue;
+          free[y].fill(false, x, x + n);
+          return { n, x, y };
+        }
+      }
+    });
+    const last = at.filter((p) => p.y === free.length - 1).sort((a, b) => b.x - a.x)[0];
+    return at.map((p) => (p === last ? statCols - p.x : p.n));
+  });
+
   const MAX_ITEMS = 3;
   const LONG_ALERT = 110;
 
@@ -73,11 +103,11 @@
 {#if widget}
   <div class="widget">
     {#if widget.stats?.length}
-      <div class="stats">
-        {#each widget.stats as s}
-          <div class="stat" title="{s.label}: {s.value}">
+      <div class="stats" bind:clientWidth={statsW} style:grid-template-columns={statCols ? `repeat(${statCols}, minmax(0, 1fr))` : null}>
+        {#each widget.stats as s, i}
+          <div class="stat" style:grid-column={spans[i] > 1 ? `span ${spans[i]}` : null} title="{s.label}: {s.value}">
             <div class="value {s.tone || ''}" style="--n:{[...String(s.value)].length}"><SymText text={s.value} /></div>
-            <div class="label">{s.label}</div>
+            <div class="label" style="--w:{Math.max(...String(s.label).split(/[\s-]+/).map((x) => x.length))}">{s.label}</div>
           </div>
         {/each}
       </div>
@@ -103,7 +133,7 @@
           {#each items.slice(0, 4) as it}
             <a class="thumb" href={it.url ? link(it.url) : undefined} target={newTab ? '_blank' : undefined} rel="noopener noreferrer" title={it.title}>
               {#if it.image}<img src={link(it.image)} alt="" loading="lazy" onerror={(e) => (e.currentTarget.style.visibility = 'hidden')} />{/if}
-              <span class="thumb-caption">{it.title}{#if it.badge} · {it.badge}{/if}</span>
+              <span class="thumb-caption"><SymText text={it.title} />{#if it.badge} · {it.badge}{/if}</span>
             </a>
           {/each}
         </div>
@@ -159,11 +189,12 @@
   .charts { display: grid; gap: 12px; min-width: 0; }
   /* minmax(0, 1fr) keeps long, unbreakable text from widening the tile. */
   .widget { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 6px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 6px; grid-auto-flow: row dense; }
   /* The value shrinks with its length so it fits the box (100cqi = box width). */
   .stat { background: var(--surface-2); border-radius: var(--r-sm); padding: 8px 10px; min-width: 0; container-type: inline-size; }
   .value { font-size: clamp(11px, calc(100cqi / (var(--n, 4) * 0.6)), 17px); font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-  .label { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* The longest word still fits in one line, down to 10.5 px. */
+  .label { font-size: clamp(10.5px, calc(100cqi / (var(--w, 8) * .56)), 12px); line-height: 1.3; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; hyphens: auto; overflow-wrap: break-word; }
   .alerts { margin: 0; padding: 8px 10px; list-style: none; font-size: 12.5px; line-height: 1.4; color: var(--warn-text); background: color-mix(in srgb, var(--warn) 10%, transparent); border-radius: var(--r-sm); display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
   .alerts.clamped li { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .items { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }

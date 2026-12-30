@@ -609,7 +609,7 @@
   .pick-wrap .pick { width: 100%; }
   .own .pick { border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
   .own-badge {
-    position: absolute; top: -8px; right: -6px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; pointer-events: none;
+    position: absolute; top: -8px; right: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; pointer-events: none;
     background: var(--accent); color: var(--on-accent, #fff); box-shadow: var(--shadow); animation: sparkle 2.4s ease-in-out infinite;
   }
   @keyframes sparkle { 50% { filter: brightness(1.25); transform: scale(1.06); } }
@@ -617,7 +617,7 @@
   /* The note stays while the pointer moves up to it: an invisible bridge closes
      the gap, and it only hides after a short delay. */
   .own-note {
-    position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); z-index: 5; width: 230px;
+    position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 5; box-sizing: border-box;
     display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--r-sm); font-size: 12.5px; line-height: 1.4;
     background: var(--surface-solid); border: 1px solid var(--border-strong); box-shadow: var(--shadow);
     opacity: 0; visibility: hidden; transition: opacity .15s .6s, visibility 0s .75s;

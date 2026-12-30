@@ -20,7 +20,7 @@
 
 <!-- The Chrome extension (extras/chrome-newtab): Heimdeck as the new tab,
      with the cursor in its search instead of the address bar. -->
-<SetGroup title={t('Heimdeck als neuer Tab in Chrome')} note={t('Chrome setzt den Cursor in einem neuen Tab immer in die Adressleiste. Mit dem Heimdeck-Plugin tippst du sofort in die Suche. Für Chrome und Edge.')}>
+<SetGroup title={t('Heimdeck als neuer Tab in Chrome')} note={t('Chrome setzt den Cursor in einem neuen Tab immer in die Adressleiste. Mit dem Heimdeck-Plugin tippst du sofort in die Suche, wenn unter „Suche“ der Cursor beim Laden eingeschaltet ist. Für Chrome und Edge.')}>
   <div class="ext" data-set={t('Heimdeck als neuer Tab in Chrome')}>
     <ol>
       <li>{t('Plugin herunterladen und den ZIP-Ordner entpacken.')}</li>

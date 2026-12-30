@@ -1,4 +1,5 @@
 <script>
+  import { keepIn } from './keepIn.js';
   import BoardIcon from './BoardIcon.svelte';
   import SymText from './SymText.svelte';
   import Sym from './Sym.svelte';
@@ -830,6 +831,8 @@
       }
       // Two rows of three rather than five and one.
       const rows = Math.ceil(count / Math.min(cols, count));
+      // One row beside the search and the title: as high as they are.
+      node.classList.toggle('single', rows === 1 && size >= (h > 1 ? 40 : 32));
       node.style.setProperty('--b', size + 'px');
       node.style.setProperty('--cols', Math.ceil(count / rows));
     };
@@ -952,7 +955,7 @@
     const layout = clone(ownLayout?.mode === 'free' ? ownLayout : !ownLayout && layouts.all?.mode === 'free' ? layouts.all : null) || {};
     layout.mode = 'free';
     if (!layout[device]) layout[device] = layout.desktop ? clone(layout.desktop) : startPositions();
-    draft = { scope: ownLayout ? 'board' : 'all', layout, hadOwn: !!ownLayout };
+    draft = { scope: 'board', layout, hadOwn: !!ownLayout };
     await tick();
     // Measure the page as it is shown, so the fixed rows while arranging cut nothing off.
     if (pageGrid) draft.layout[device] = pageGrid.fitted();
@@ -1116,7 +1119,7 @@
                 <BoardIcon icon={board?.icon} /><span class="board-name">{t(board?.name || '')}</span><span class="caret"><Sym n="unten" /></span>
               </button>
               {#if boardMenu}
-                <div class="board-menu card" role="menu">
+                <div class="board-menu card" role="menu" use:keepIn>
                   {#each ownBoards as b (b.id)}
                     <button role="menuitem" class:on={b.id === board?.id} onclick={() => switchBoard(b.id)}><BoardIcon icon={b.icon} /> {t(b.name)}</button>
                   {/each}
@@ -1137,7 +1140,7 @@
           </div>
     {/snippet}
     {#snippet searchBlock(shape)}
-      <Search bind:this={searchBox} ai={data.ai} onAskAI={openChat} tiles={allTiles} {elsewhere} sections={jumpTargets} onJump={jumpToGroup} {defs} view={settings.searchView || 'window'} jumpTop={settings.searchJump === 'true'} history={settings.searchHistory !== 'false'} {newTab} searchEngine={settings.searchEngine} searchUrl={settings.searchUrl} {hasSearchServices} {local} boardId={board?.id}
+      <Search bind:this={searchBox} ai={data.ai} onAskAI={openChat} tiles={allTiles} {elsewhere} sections={jumpTargets} onJump={jumpToGroup} {defs} view={settings.searchView || 'window'} jumpTop={settings.searchJump === 'true'} history={settings.searchHistory !== 'false'} cursor={settings.searchFocus === 'true'} {newTab} searchEngine={settings.searchEngine} searchUrl={settings.searchUrl} {hasSearchServices} {local} boardId={board?.id}
         shortcut={shortcutsOn ? keys.search : ''} {shape} />
     {/snippet}
     {#snippet toolButtons()}
@@ -1169,7 +1172,7 @@
         <button class="ghost icon logout" class:armed={logoutArmed} onclick={logoutClick}
           title={logoutArmed ? t('Zum Abmelden nochmal klicken') : t('Abmelden')} aria-label={logoutArmed ? t('Zum Abmelden nochmal klicken') : t('Abmelden')}>
           {#if logoutArmed}
-            <span class="logout-ask">{t('Abmelden?')}</span><span class="logout-check" aria-hidden="true"><Sym n="haken" /></span>
+            <Sym n="haken" size={18} /><span class="logout-ask" use:keepIn>{t('Abmelden?')}</span>
           {:else}
             <Sym n="abmelden" size={18} />
           {/if}
@@ -1265,7 +1268,7 @@
         <div class="hidden-parts">
           <button class="small" onclick={() => (hiddenMenu = !hiddenMenu)} aria-expanded={hiddenMenu} title={t('Gilt für, Ausgeblendetes, Zurücksetzen')}><Sym n="mehr" size={16} /> <span class="wide-only">{draft.scope === 'all' ? t('Alle Dashboards') : t('Nur dieses')}</span></button>
           {#if hiddenMenu}
-            <div class="board-menu card" role="menu">
+            <div class="board-menu card" role="menu" use:keepIn>
               <div class="menu-label first">{t('Gilt für')}</div>
               <button role="menuitemradio" aria-checked={draft.scope === 'all'} class:on={draft.scope === 'all'} onclick={() => setScope('all')}>{t('Alle Dashboards')}</button>
               <button role="menuitemradio" aria-checked={draft.scope === 'board'} class:on={draft.scope === 'board'} onclick={() => setScope('board')}>{t('Nur dieses')}</button>
@@ -1311,7 +1314,7 @@
 
     {#snippet pageBlock(b, it)}
       {#if b.id === 'title'}
-        <div class="brand on-bg pb"><h1>{settings.title || 'Heimdeck'}</h1></div>
+        <div class="brand on-bg pb"><h1 style="--n:{[...(settings.title || 'Heimdeck')].length}">{settings.title || 'Heimdeck'}</h1></div>
       {:else if b.id === 'boards'}
         <div class="pb title-row fit-board">{@render boardSwitch()}</div>
       {:else if b.id === 'greet'}
@@ -1339,7 +1342,7 @@
         <JumpBarBlock targets={jumpTargets} active={activeGroup} onJump={jumpToGroup} sticky={jumpSticky} {arranging} bind:nav={blockBarEl} bind:height={blockBarHeight} />
       {:else if b.kind === 'info'}
         <InfoBlock block={b.info} {it} source={tileById[b.info.tile] || null} {status} boardTiles={allTiles} groups={boardGroups} {greeting} onJump={jumpToGroup}
-          onSetup={arranging ? () => (blockEdit = { id: b.id }) : null} />
+          onSetup={arranging ? () => (blockEdit = { id: b.id }) : readOnly ? null : async () => { await startArrange(); blockEdit = { id: b.id }; }} />
       {:else if b.group}
         {@render groupBlock(b.group, 0)}
       {/if}
@@ -1549,7 +1552,7 @@
   .boards { position: relative; }
   .board-btn { height: 32px; padding: 0 10px; font-size: 14px; border-radius: var(--r-xs); display: inline-flex; gap: 6px; align-items: center; }
   .caret { font-size: 10px; color: var(--muted); }
-  .board-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 45; min-width: 200px; max-width: min(360px, 90vw); padding: 6px; display: grid; gap: 2px; background: var(--surface-solid); }
+  .board-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 45; min-width: max(200px, 100%); box-sizing: border-box; max-width: min(360px, 90vw); padding: 6px; display: grid; gap: 2px; background: var(--surface-solid); }
   .board-menu button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: var(--h); border: 0; background: none; text-align: left; padding: 0 10px; border-radius: var(--r-xs); white-space: nowrap; }
   .board-menu button:hover, .board-menu button.on { background: var(--surface-2); }
   .menu-label { font-size: 12px; color: var(--muted); padding: 8px 10px 2px; border-top: 1px solid var(--border); margin-top: 4px; }
@@ -1570,9 +1573,10 @@
     background: var(--bad); border-color: var(--bad); color: #fff; box-shadow: var(--shadow); animation: bubble .25s ease-out;
   }
   @keyframes bubble { from { opacity: 0; transform: translateY(-6px); } }
-  .logout.armed { width: auto; padding: 0 10px; background: var(--bad); color: var(--on-bad, #fff); }
-  .logout-ask { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
-  .logout-check { display: none; font-weight: 700; }
+  /* The question hangs below its button (a click on it counts too), so no other button moves or is covered. */
+  .logout { position: relative; }
+  .logout.armed { background: var(--bad); color: var(--on-bad, #fff); }
+  .logout-ask { position: absolute; top: calc(100% + 8px); left: 50%; margin-left: -48px; z-index: 46; width: 96px; box-sizing: border-box; padding: 6px 4px; text-align: center; border-radius: var(--r-xs); background: var(--bad); color: var(--on-bad, #fff); box-shadow: var(--shadow); font-size: 12.5px; line-height: 1.3; font-weight: 600; white-space: nowrap; }
   .hidden-hint { justify-self: center; background: transparent; border: 1px dashed var(--border-strong); color: var(--muted); font-size: 13px; padding: 6px 14px; border-radius: 999px; }
 
   /* Buttons on a block while arranging: settings, remove, hide (divs, as themes style every button). */
@@ -1603,8 +1607,8 @@
   /* Title and greeting keep to their rows. */
   .brand.pb { flex: none !important; max-height: 100%; overflow: hidden; align-self: stretch; display: flex; flex-direction: column; justify-content: center; margin: auto 0; }
   :global(body.has-bg) .brand.on-bg.pb { padding-block: 0; align-self: flex-start; }
-  .brand.pb h1 { line-height: 33px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  :global(.pcell:not(.one)) .brand.pb h1 { font-size: 28px; line-height: 40px; }
+  .brand.pb h1 { --most: 24px; font-size: clamp(14px, calc((100cqi - 32px) / (var(--n, 8) * .6)), var(--most)); line-height: 33px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :global(.pcell:not(.one)) .brand.pb h1 { --most: 28px; line-height: 38px; }
   :global(.pcell.one) .greet > :first-child { display: none; }
   .brand.pb .greet { margin: 0; }
   /* Buttons on the free page: fitTools sets their size (--b) and how many stand
@@ -1619,8 +1623,9 @@
   :global(body.has-bg .pcell.one) .tools.pb.fit-tools { padding: 0; border: 0; }
   .fit-tools > button { width: var(--b); height: var(--b); min-width: 0; min-height: 0; padding: 0; display: inline-grid; place-items: center; flex: none; --sym: 20px; }
   :global(.pcell.one) .fit-tools > button { --sym: 18px; }
+  .tools.pb.fit-tools.single { height: var(--ctl); padding-block: 0; }
+  .fit-tools.single > button { height: calc(var(--ctl) - 2px); }
   .fit-tools .net-label { display: none; }
-  .fit-tools > .logout.armed { width: auto; padding: 0 10px; font-size: 13px; }
   .fit-tools > .settings-btn.wide { width: auto; max-width: 100%; display: inline-flex; gap: 8px; padding: 0 12px; }
   /* Too narrow for the name: only the symbol. */
   @container (max-width: 150px) {
@@ -1716,12 +1721,11 @@
   }
   @media (max-width: 640px) {
     .net-label { display: none; }
-    /* Title and dashboard button stay side by side in every theme: wide theme
-       fonts (monospace, serif, capitals) shrink the title and shorten the
-       dashboard name with "…" instead of wrapping or overlapping the icons. */
-    .title-row { flex-wrap: nowrap; min-width: 0; gap: 8px; }
-    h1 { font-size: clamp(18px, 6.2vw, 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
-    .boards { min-width: 0; flex: 0 1 auto; }
+    /* Title and dashboard button side by side if both fit in full, otherwise
+       the button goes below the title; "…" only when one alone is too long. */
+    .title-row { flex-wrap: wrap; min-width: 0; gap: 4px 8px; }
+    h1 { font-size: clamp(18px, 6.2vw, 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 100%; flex: 0 1 auto; }
+    .boards { min-width: 0; max-width: 100%; flex: 0 1 auto; }
     .board-btn { max-width: 100%; min-width: 0; padding: 0 8px; font-size: 13px; }
     .board-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .greet { font-size: 12.5px; }
@@ -1732,10 +1736,6 @@
     .tools:has(> :nth-child(5)) { grid-template-columns: repeat(3, 38px); }
     .tools:has(> :nth-child(3)):not(:has(> :nth-child(4))) { grid-template-columns: repeat(3, 38px); } /* three icons in one row, not 2 + 1 */
     .tools :global(button) { width: 38px; height: 38px; padding: 0; justify-content: center; }
-    /* No room for the question in the icon block: a check mark asks instead. */
-    .logout.armed { width: 38px; padding: 0; }
-    .logout-ask { display: none; }
-    .logout-check { display: inline; }
     .locked { display: grid; grid-template-columns: minmax(0, 1fr); }
     .locked .spacer { display: none; }
     .locked input { width: 100%; }

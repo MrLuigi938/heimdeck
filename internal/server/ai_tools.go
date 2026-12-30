@@ -264,7 +264,7 @@ func (tr *toolRun) search(q string) string {
 	}
 	ctx, cancel := context.WithTimeout(tr.ctx, 8*time.Second)
 	defer cancel()
-	groups := tr.s.searchTiles(ctx, tr.lang, tr.tiles, tr.access, clip(q, 200))
+	groups := tr.s.searchTiles(ctx, tr.lang, tr.tiles, tr.access, clip(q, 200), nil)
 	byID := map[int64]store.Tile{}
 	for _, t := range tr.tiles {
 		byID[t.ID] = t

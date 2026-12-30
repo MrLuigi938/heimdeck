@@ -52,5 +52,23 @@ export const post = (p, b) => api('POST', p, b ?? {});
 export const put = (p, b) => api('PUT', p, b ?? {});
 export const del = (p) => api('DELETE', p);
 
+// Reads an answer that comes line by line, each a JSON value.
+export async function lines(path, signal, onLine) {
+  const res = await fetch('/api' + path, { headers: { 'X-Lang': i18n.lang }, credentials: 'same-origin', signal });
+  if (res.status === 401) window.dispatchEvent(new Event('heimdeck:logout'));
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || t('Fehler {code}', { code: res.status }));
+  const reader = res.body.getReader();
+  const text = new TextDecoder();
+  let rest = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    rest += text.decode(value, { stream: !done });
+    const parts = rest.split('\n');
+    rest = parts.pop();
+    for (const p of parts) if (p.trim()) onLine(JSON.parse(p));
+    if (done) return;
+  }
+}
+
 // The service's own favicon, the icon fallback for tiles with an address.
 export const faviconUrl = (tile) => (tile?.id && (tile.url || tile.apiUrl) ? `/api/tiles/${tile.id}/favicon` : '');

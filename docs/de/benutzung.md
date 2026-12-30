@@ -147,6 +147,8 @@ Als „zuhause“ gilt, wenn das Dashboard über eine private IP (`192.168.…`,
 
 Taste `/` drücken (oder ins Suchfeld klicken). Eine Suche umfasst alle deine Dashboards (ohne ausgeblendete Gruppen): deine Kacheln und jeden verbundenen Dienst mit Suchfunktion – Medienbibliotheken, Anfragen, Dokumente, Fotos und Personen, Spiele, Hörbücher, Comics, Dateien, Smart-Home-Geräte, Netzwerk-Clients, DNS-Abfragen und mehr, mit Covern und Vorschaubildern. Eine eingefügte Video-URL lässt sich direkt an Tubesy schicken.
 
+Treffer erscheinen einzeln, sobald ein Dienst antwortet; oben steht, auf welche noch gewartet wird. Soll der Cursor beim Laden der Seite gleich in der Suche stehen, schalte *Einstellungen → Suche → Cursor beim Laden in die Suche setzen* ein.
+
 *Einstellungen → Suche → Darstellung der Ergebnisse* bietet drei Ansichten:
 
 - **Suchfenster** (Standard): klappt direkt unter dem Suchfeld auf, wenn du hineinklickst, oder in der Mitte, wenn du weiter unten auf der Seite das Tastenkürzel drückst (ohne *Suchfenster beim Tastenkürzel dort öffnen, wo du gerade bist* springt es stattdessen nach oben). Filter oben zeigen nur, was es gibt (Kacheln, Medien, Dokumente, Smart Home …, mit Trefferzahl); ↑ ↓ oder die Maus wählen einen Treffer aus, Enter öffnet ihn – ohne Auswahl sucht Enter im Web, eine schnelle Websuche öffnet also nie aus Versehen ein Dokument. Tab wechselt den Filter, Esc schließt, Wegscrollen auch. Rechts zeigt eine Vorschau den gewählten Treffer mit seinen Knöpfen (z. B. Anfragen, Umschalten) und einem Link in den Dienst. Ist das Feld leer, stehen deine letzten Suchen bereit; ✕ entfernt eine, *Letzte Suchen merken* schaltet den Verlauf ab. Auf dem Handy füllt das Fenster den Bildschirm, ein Tipp öffnet die Vorschau von unten.

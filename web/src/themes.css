@@ -640,7 +640,7 @@
 :root[data-skin] .board-menu button:hover, :root[data-skin] .board-menu button.on,
 :root[data-skin] .search button.hit:hover, :root[data-skin] .search button.hit:focus { background: var(--surface-2); }
 :root[data-skin] .win button.entry.sel { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-:root[data-skin] .win button.entry.web { color: var(--muted); border-top: 1px solid var(--border); }
+:root[data-skin] .win button.entry.web { color: var(--muted); }
 /* Filter chips in the search window stay pills. */
 :root[data-skin] .win button.chip { background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; box-shadow: none; text-shadow: none; filter: none; color: var(--text); padding: 4px 12px; text-transform: none; letter-spacing: normal; }
 :root[data-skin] .win button.chip.on { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); color: var(--accent-text); }

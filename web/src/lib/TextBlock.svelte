@@ -5,7 +5,7 @@
 
   // A heading, a note or a saying, in simple Markdown. "heading" makes the
   // text as large as the block; "note" looks like a sticky note.
-  let { opt, shape } = $props();
+  let { opt, shape, onSetup = null } = $props();
   // Code blocks are shown as plain text here, everything else as safe HTML (escaped first).
   const esc = (v) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   let html = $derived(
@@ -58,7 +58,7 @@
 
 <div class="text look-{opt.look} shape-{shape}" bind:this={box}>
   {#if !opt.text}
-    <span class="empty">{t('Text in den Block-Einstellungen eingeben')}</span>
+    {#if onSetup}<button type="button" class="empty write" onclick={onSetup}>{t('Text eingeben')}</button>{:else}<span class="empty">{t('Noch kein Text')}</span>{/if}
   {:else if opt.look === 'heading'}
     <div class="heading" bind:this={content}>{opt.text}</div>
   {:else}
@@ -81,5 +81,7 @@
   .look-note { justify-content: flex-start; background: #fff1a1; color: #3b3418; border-radius: 4px; box-shadow: 0 6px 16px rgb(0 0 0 / .22);
     margin: 6px; height: calc(100% - 12px); transform: rotate(-.8deg); text-shadow: none; }
   .look-note .md :global(a) { color: #7a5b00; }
-  .empty { opacity: .55; font-size: .9em; }
+  .empty { opacity: .7; font-size: .9em; }
+  .write { all: unset; cursor: pointer; opacity: .7; text-decoration: underline; text-underline-offset: 3px; }
+  .write:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 </style>

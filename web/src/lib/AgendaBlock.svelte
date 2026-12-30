@@ -1,4 +1,5 @@
 <script>
+  import SymText from './SymText.svelte';
   import { t } from './i18n.svelte.js';
 
   // The next dates from a calendar tile, as many as fit completely.
@@ -20,10 +21,10 @@
       <div class="ev" class:soon={!!e.badge}>
         <span class="bar" aria-hidden="true"></span>
         <span class="txt">
-          <b>{e.title}</b>
-          {#if rowH > 22 && e.subtitle}<span class="when">{e.subtitle}</span>{/if}
+          <b><SymText text={e.title} /></b>
+          {#if rowH > 22 && e.subtitle}<span class="when"><SymText text={e.subtitle} /></span>{/if}
         </span>
-        {#if e.badge && shape !== 'mini'}<span class="badge">{e.badge}</span>{/if}
+        {#if e.badge && shape !== 'mini'}<span class="badge"><SymText text={e.badge} /></span>{/if}
       </div>
     {:else}
       <div class="empty">{t('Keine Termine')}</div>

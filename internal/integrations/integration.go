@@ -422,6 +422,7 @@ func sharedClient(insecure, external bool) *http.Client {
 
 func newClient(insecure bool) *http.Client {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.MaxIdleConnsPerHost = 8 // many services behind one address: keep their connections open
 	if insecure {
 		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
 	}

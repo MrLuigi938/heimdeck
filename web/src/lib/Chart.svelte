@@ -53,7 +53,7 @@
     for (const l of chart?.lines || []) m = Math.max(m, l.value);
     if (m <= 0) return 1;
     const p = 10 ** Math.floor(Math.log10(m));
-    return [1, 2, 2.5, 5, 10].map((f) => f * p).find((x) => x >= m) || m;
+    return [1, 1.2, 1.6, 2, 2.5, 3, 4, 5, 6, 8, 10].map((f) => f * p).find((x) => x >= m) || m;
   });
   const X = (i) => pad.l + (n <= 1 ? pw / 2 : (i / (n - 1)) * pw);
   const Y = (v) => pad.t + ph - (Math.max(0, v) / top) * ph;
@@ -105,6 +105,13 @@
     const i = kind === 'stacked' ? Math.floor(((x - pad.l) / pw) * n) : Math.round(((x - pad.l) / pw) * (n - 1));
     hover = i >= 0 && i < n ? i : -1;
   }
+  // The values stand beside the point, never on it: right of it, or left when there is no room.
+  let tipW = $state(0);
+  let tipLeft = $derived.by(() => {
+    const off = (kind === 'stacked' ? barW / 2 : 4) + 8;
+    if (tipX + off + tipW <= w) return tipX + off;
+    return tipX - off - tipW >= 0 ? tipX - off - tipW : Math.max(0, w - tipW);
+  });
   let tipX = $derived(hover < 0 ? 0 : kind === 'stacked' ? BX(hover) : X(hover));
 </script>
 
@@ -169,7 +176,7 @@
           {/if}
         </svg>
         {#if hover >= 0}
-          <div class="tip" style:left="{Math.min(Math.max(tipX, 70), w - 70)}px">
+          <div class="tip" bind:offsetWidth={tipW} style:left="{tipLeft}px">
             {#if chart.times?.[hover]}<div class="tt">{timeLabel(chart.times[hover], true)}</div>{/if}
             {#each series as s, k (k)}<div><i style:background={s.color}></i>{s.name} <b>{fmt(s.values[hover])}</b></div>{/each}
           </div>
@@ -195,7 +202,7 @@
   .limit { stroke: var(--warn); stroke-width: 1.3; stroke-dasharray: 5 4; }
   .limit.bad { stroke: var(--bad); }
   .cursor { stroke: color-mix(in srgb, currentColor 35%, transparent); stroke-width: 1; }
-  .tip { position: absolute; top: 0; transform: translateX(-50%); pointer-events: none; z-index: 2; background: var(--surface-solid); border: 1px solid var(--border-strong);
+  .tip { position: absolute; top: 0; width: max-content; pointer-events: none; z-index: 2; background: var(--surface-solid); border: 1px solid var(--border-strong);
     border-radius: var(--r-xs); padding: 5px 8px; box-shadow: var(--shadow); font-size: 11.5px; line-height: 1.45; white-space: nowrap; }
   .tip .tt { color: var(--muted); }
   .tip i, .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }

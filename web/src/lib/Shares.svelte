@@ -1,4 +1,5 @@
 <script>
+  import { keepIn } from './keepIn.js';
   import SetGroup from './SetGroup.svelte';
   import BoardIcon from './BoardIcon.svelte';
   import Sym from './Sym.svelte';
@@ -282,7 +283,7 @@
             <div class="pick">
               <button onclick={() => (picking = picking === b.id ? 0 : b.id)} aria-expanded={picking === b.id}><Sym n="menschen" /> {t('Teilen mit …')}</button>
               {#if picking === b.id}
-                <div class="menu card" role="menu">
+                <div class="menu card" role="menu" use:keepIn>
                   {#each notYet(b) as p (p.id)}
                     <button role="menuitem" onclick={() => startShare(b, p)}>{p.username}</button>
                   {/each}

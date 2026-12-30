@@ -423,7 +423,7 @@ var allowedSettings = map[string]bool{
 	"localHosts": true, "showUptime": true, "language": true, "uniformTiles": true, "tileLayout": true,
 	"notifyAfter": true, "notifyRecovery": true, "notifyExternal": true, "ntfyUrl": true, "dockerControl": true, "dockerUpdates": true,
 	"debug": true, "automationsAdmins": true, "telegramChat": true, "telegramAI": true, "telegramReport": true, "notifyAI": true, "updateCheck": true, "shortcuts": true, "shortcutsOff": true,
-	"corners": true, "tileStyle": true, "startAnim": true, "motionFps": true, "font": true, "density": true, "seasonal": true, "seasonalMode": true, "seasonalOff": true, "seasonalFx": true, "searchView": true, "searchJump": true, "searchHistory": true, "monitorExternal": true, "jumpBar": true, "jumpButton": true, "backgroundEvery": true, "backgroundFx": true, "aiChatLayout": true, "pageLayout": true, "pageWidth": true, "pageWidthBoards": true, "onboarding": true,
+	"corners": true, "tileStyle": true, "startAnim": true, "motionFps": true, "font": true, "density": true, "seasonal": true, "seasonalMode": true, "seasonalOff": true, "seasonalFx": true, "searchView": true, "searchJump": true, "searchHistory": true, "searchFocus": true, "monitorExternal": true, "jumpBar": true, "jumpButton": true, "backgroundEvery": true, "backgroundFx": true, "aiChatLayout": true, "pageLayout": true, "pageWidth": true, "pageWidthBoards": true, "onboarding": true,
 }
 
 // The kinds of info blocks on a freely arranged page, and the page parts that
@@ -1321,6 +1321,7 @@ type searchGroup struct {
 	Items  []integrations.Item `json:"items"`
 	Error  string              `json:"error,omitempty"`
 	Board  string              `json:"board,omitempty"` // the dashboard, when it is not the open one
+	Rank   int                 `json:"rank"`            // where it belongs in the list, the smallest first
 }
 
 func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
@@ -1354,21 +1355,58 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := timeout(r, 8*time.Second)
 	defer cancel()
-	found := s.searchTiles(ctx, langOf(r), tiles, groups, q)
-	for i, g := range found {
-		found[i].Board = elsewhere[g.TileID]
+	finish := func(g *searchGroup) {
+		if g.Board = elsewhere[g.TileID]; g.Board != "" {
+			g.Rank += 100
+		}
 		noteItems(uid(r), g.TileID, g.Items)
+	}
+	// The page takes the hits as they come, one line per service, so one slow
+	// service holds up nobody else. The first line names who is asked.
+	if r.URL.Query().Get("stream") != "" {
+		w.Header().Set("Content-Type", "application/x-ndjson")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Accel-Buffering", "no") // nginx would collect the lines
+		enc, rc := json.NewEncoder(w), http.NewResponseController(w)
+		s.searchTiles(ctx, langOf(r), tiles, groups, q, &searchFeed{
+			asked: func(ids []int64) {
+				enc.Encode(map[string]any{"asked": ids})
+				rc.Flush()
+			},
+			group: func(g searchGroup) {
+				finish(&g)
+				enc.Encode(g)
+				rc.Flush()
+			},
+		})
+		return
+	}
+	found := s.searchTiles(ctx, langOf(r), tiles, groups, q, nil)
+	for i := range found {
+		finish(&found[i])
 	}
 	sort.SliceStable(found, func(i, j int) bool { return found[i].Board == "" && found[j].Board != "" })
 	writeJSON(w, found)
 }
 
+// searchFeed gets the results while the search runs, never two calls at once.
+type searchFeed struct {
+	asked func(tileIDs []int64)
+	group func(searchGroup)
+}
+
 // searchTiles asks every searchable tile for q at once (the search window,
 // and the AI chat's search tool). Buttons only where the user may use them.
-func (s *Server) searchTiles(ctx context.Context, lang string, tiles []store.Tile, groups map[int64]boardAccess, q string) []searchGroup {
+func (s *Server) searchTiles(ctx context.Context, lang string, tiles []store.Tile, groups map[int64]boardAccess, q string, feed *searchFeed) []searchGroup {
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	out := []searchGroup{}
+	type job struct {
+		t        store.Tile
+		searcher integrations.Searcher
+	}
+	var jobs []job
+	ids := []int64{}
 	for _, t := range tiles {
 		integ, ok := integrations.Get(t.Integration)
 		if !ok {
@@ -1378,20 +1416,27 @@ func (s *Server) searchTiles(ctx context.Context, lang string, tiles []store.Til
 		if !ok || !configured(integ, t) || !s.dockerAllowed(t) {
 			continue
 		}
+		jobs = append(jobs, job{t, searcher})
+		ids = append(ids, t.ID)
+	}
+	if feed != nil {
+		feed.asked(ids)
+	}
+	for _, j := range jobs {
 		wg.Add(1)
-		go func(t store.Tile) {
+		go func(t store.Tile, searcher integrations.Searcher) {
 			defer wg.Done()
 			defer logging.Recover("Suche", "kachel", t.ID, "dienst", t.Integration)
 			start := time.Now()
 			items, err := searcher.Search(ctx, s.instance(t, lang), q)
 			items = safeItems(items)
-			if errors.Is(err, integrations.ErrNoSearch) {
-				return
+			if errors.Is(err, integrations.ErrNoSearch) || errors.Is(ctx.Err(), context.Canceled) {
+				return // nothing to search here, or the user typed on
 			}
 			if !groups[t.GroupID].Act {
 				items = stripItemActions(items)
 			}
-			g := searchGroup{TileID: t.ID, Name: t.Name, Icon: t.Icon, Items: items}
+			g := searchGroup{TileID: t.ID, Name: t.Name, Icon: t.Icon, Items: items, Rank: searchRank(t.Integration)}
 			if err != nil {
 				g.Error = logging.Public(err.Error())
 				if !groups[t.GroupID].Own {
@@ -1403,29 +1448,33 @@ func (s *Server) searchTiles(ctx context.Context, lang string, tiles []store.Til
 				slog.Debug("Suche in einem Dienst", "kachel", t.Name, "dienst", t.Integration, "treffer", len(items), "dauer", time.Since(start).Round(time.Millisecond))
 			}
 			mu.Lock()
+			defer mu.Unlock()
+			if feed != nil {
+				feed.group(g)
+				return
+			}
 			out = append(out, g)
-			mu.Unlock()
-		}(t)
+		}(j.t, j.searcher)
 	}
 	wg.Wait()
-	// Libraries you already own first (Jellyfin), then request services, then the rest.
-	rank := map[string]int{"jellyfin": 0, "plex": 0, "emby": 0, "jellyseerr": 1}
-	kind := map[int64]string{}
+	rank := map[int64]int{}
 	for _, t := range tiles {
-		kind[t.ID] = t.Integration
+		rank[t.ID] = searchRank(t.Integration)
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		ri, ok := rank[kind[out[i].TileID]]
-		if !ok {
-			ri = 9
-		}
-		rj, ok := rank[kind[out[j].TileID]]
-		if !ok {
-			rj = 9
-		}
-		return ri < rj
-	})
+	sort.SliceStable(out, func(i, j int) bool { return rank[out[i].TileID] < rank[out[j].TileID] })
 	return out
+}
+
+// searchRank: libraries you already own first (Jellyfin), then request
+// services, then the rest.
+func searchRank(integration string) int {
+	switch integration {
+	case "jellyfin", "plex", "emby":
+		return 0
+	case "jellyseerr":
+		return 1
+	}
+	return 9
 }
 
 func (s *Server) handleDiscover(w http.ResponseWriter, r *http.Request) {

@@ -9,6 +9,9 @@
   let checked = $derived(tiles.filter((x) => status[x.id]));
   let down = $derived(checked.filter((x) => !status[x.id].online || (status[x.id].ext && !status[x.id].ext.online)));
   let groupOf = $derived(Object.fromEntries(groups.flatMap((g) => g.tiles.map((x) => [x.id, g.id]))));
+  // Nothing here has an address to check: waiting for a check would be in vain.
+  let watched = $derived(tiles.some((x) => (x.url || x.apiUrl) && x.monitor !== false));
+  let none = $derived(watched ? t('Noch keine Statusprüfung') : t('Hier wird kein Dienst überwacht'));
   let ok = $derived(down.length === 0);
 
   // Only the names that fit fully.
@@ -20,7 +23,7 @@
   <div class="head">
     <span class="dot" aria-hidden="true" use:slowMotion></span>
     {#if !checked.length}
-      <span class="what" title={t('Noch keine Statusprüfung')}>{shape === 'mini' ? '–' : t('Noch keine Statusprüfung')}</span>
+      <span class="what" title={none}>{shape === 'mini' ? '–' : none}</span>
     {:else if shape === 'mini'}
       <span class="what">{ok ? t('alles ok') : down.length}</span>
     {:else if ok}
@@ -51,6 +54,7 @@
     font-size: calc(clamp(11px, min(4.6cqw, 9cqh), 16px) * var(--ib-scale, 1)); }
   .head { display: flex; align-items: center; gap: .6em; font-weight: 650; font-size: calc(clamp(12px, min(7cqw, 20cqh), 30px) * var(--ib-scale, 1)); min-width: 0; flex: none; justify-content: var(--ib-items, flex-start); }
   .shape-mini .head { justify-content: center; font-size: calc(clamp(11px, min(14cqw, 38cqh), 26px) * var(--ib-scale, 1)); }
+  .none .head { font-size: calc(clamp(12px, min(5cqw, 14cqh), 16px) * var(--ib-scale, 1)); font-weight: 500; color: var(--muted); }
   .what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dot { width: .6em; height: .6em; border-radius: 50%; flex: none; background: var(--ok); box-shadow: 0 0 0 .22em color-mix(in srgb, var(--ok) 22%, transparent); }
   .bad .dot { background: var(--bad); box-shadow: 0 0 0 .22em color-mix(in srgb, var(--bad) 25%, transparent); animation: st-pulse 2s ease-in-out infinite; }

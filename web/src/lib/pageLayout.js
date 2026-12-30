@@ -88,3 +88,15 @@ export function gapFor(items, w, h) {
   }
   return { x: 0, y: bottom, w, h };
 }
+
+// Title, dashboard switch and greeting of one row beside a search or buttons of
+// two rows would hang above their middle: with a free row below them they get
+// two rows as well, so the whole bar stands on one line.
+export function evenBar(items) {
+  const bar = items.filter((i) => (i.id === 'search' || i.id === 'tools' || i.id === 'settings') && i.h === 2);
+  return items.map((i) => {
+    if (i.h !== 1 || !['title', 'boards', 'greet'].includes(i.id) || !bar.some((b) => b.y === i.y)) return i;
+    const two = { ...i, h: 2 };
+    return items.some((o) => o.id !== i.id && overlaps(two, o)) ? i : two;
+  });
+}

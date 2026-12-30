@@ -1,4 +1,5 @@
 <script>
+  import { keepIn } from './keepIn.js';
   import SymText from './SymText.svelte';
   import Sym from './Sym.svelte';
   // The AI chat: write back and forth with the AI the admin set up, add files
@@ -421,7 +422,7 @@
       {#if layout !== 'window' || narrow}
         <div class="hist">
           <button class="small" class:on={history} onclick={() => (history = !history)} aria-expanded={history} title={t('Frühere Chats')}><Sym n="uhr" /></button>
-          {#if history}<div class="hist-menu card">{@render chatList()}</div>{/if}
+          {#if history}<div class="hist-menu card" use:keepIn>{@render chatList()}</div>{/if}
         </div>
         <button class="small new" onclick={reset} disabled={!messages.length} title={t('Neuer Chat')} aria-label={t('Neuer Chat')}>＋<span class="new-label"> {t('Neuer Chat')}</span></button>
       {/if}

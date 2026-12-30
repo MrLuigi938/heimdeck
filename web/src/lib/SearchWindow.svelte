@@ -1,4 +1,5 @@
 <script>
+  import SymText from './SymText.svelte';
   import Sym from './Sym.svelte';
   import { faviconUrl } from './api.js';
   import Icon from './Icon.svelte';
@@ -10,7 +11,7 @@
   // with the arrow keys and a preview of the selected hit with its buttons.
   // The search itself (typing, asking the services, opening) lives in Search.svelte.
   let {
-    q = $bindable(), parsed, tileHits, groupHits = [], sections = [], groups, loading, searchError = '', noHits, tileById, defs, local, newTab, recent, hasSearchServices,
+    q = $bindable(), parsed, tileHits, groupHits = [], sections = [], groups, loading, waitText = '', onHold = null, searchError = '', noHits, tileById, defs, local, newTab, recent, hasSearchServices,
     onInput, makeAction, webSearch, openUrl, onClose, onForget = null, onJump = null,
     // anchored: opens right below the search field in the header, which stays the input.
     anchored = false, input = null,
@@ -36,8 +37,16 @@
 
   // Anchored, the window sits right under the header's search field.
   let top = $state(0);
+  let left = $state(0);
+  let width = $state(0);
   const place = () => {
-    if (anchored && input) top = Math.round(input.getBoundingClientRect().bottom + 8);
+    if (!anchored || !input) return;
+    // In line with the field: as wide as it is, or in its middle when the field is too narrow for the hits.
+    const r = input.getBoundingClientRect();
+    const W = document.documentElement.clientWidth;
+    top = Math.round(r.bottom + 8);
+    width = Math.round(Math.min(Math.max(r.width, 760), W - 32));
+    left = Math.round(Math.max(16, Math.min(r.left + r.width / 2 - width / 2, W - 16 - width)));
   };
   $effect(place);
   // Scrolling the page away from the field closes the anchored window.
@@ -78,6 +87,22 @@
   let visible = $derived(cat === 'all' ? entries : entries.filter((e) => e.cat === cat));
   let current = $derived(sel >= 0 ? visible[Math.min(sel, visible.length - 1)] : null);
 
+  // Hits that arrive later must not move the choice to another one.
+  let chosen = '';
+  let before = null;
+  $effect(() => {
+    const v = visible;
+    const s = sel;
+    if (v !== before) {
+      before = v;
+      const i = s >= 0 && chosen ? v.findIndex((e) => e.key === chosen) : -1;
+      if (i >= 0 && i !== s) {
+        sel = i;
+        return;
+      }
+    }
+    chosen = v[s]?.key || '';
+  });
   $effect(() => {
     // A new search or filter starts at the top; a filter without hits falls back to all.
     q;
@@ -115,6 +140,7 @@
 
   function move(d) {
     if (!visible.length) return;
+    onHold?.();
     sel = sel < 0 ? (d > 0 ? 0 : visible.length - 1) : (Math.min(sel, visible.length - 1) + d + visible.length) % visible.length;
     queueMicrotask(() => listEl?.querySelector('.entry.sel')?.scrollIntoView({ block: 'nearest' }));
   }
@@ -184,9 +210,9 @@
 <svelte:window onkeydown={onWindowKey} onmousedown={onWindowDown} onscroll={onScroll} onresize={place} />
 
 <!-- class "backdrop": the dashboard's shortcuts pause while it is open. -->
-<div class="backdrop" class:anchored role="presentation" bind:this={backdrop} style:padding-top={anchored ? top + 'px' : null}
+<div class="backdrop" class:anchored role="presentation" bind:this={backdrop} style:padding-top={anchored ? top + 'px' : null} style:padding-left={anchored ? left + 'px' : null}
   onmousedown={(e) => !anchored && e.target === backdrop && onClose()}>
-  <div class="win card" bind:this={win} role="dialog" aria-modal={!anchored} aria-label={t('Suche')}>
+  <div class="win card" bind:this={win} style:width={anchored && width ? width + 'px' : null} role="dialog" aria-modal={!anchored} aria-label={t('Suche')}>
     {#if !anchored}
     <div class="top">
       <span class="glass"><Sym n="suche" size={20} /></span>
@@ -199,12 +225,12 @@
 
     {#if q.trim()}
       <div class="chips" role="tablist">
-        {#each chips as c (c.id)}
+        {#each entries.length ? chips : [] as c (c.id)}
           <button class="chip" class:on={cat === c.id} role="tab" aria-selected={cat === c.id} onclick={() => { cat = c.id; fieldEl()?.focus(); }}>
             {c.label} <span class="n">{c.n}</span>
           </button>
         {/each}
-        {#if loading}<span class="loading">{t('Suche in deinen Diensten …')}</span>{/if}
+        {#if loading}<span class="loading">{waitText}</span>{/if}
         {#if ai}
           <span class="spacer"></span>
           <button class="chip ai-chip" onclick={askAI} title={t('Shift+Enter')}><Sym n="funke" /> {t('Frag {name}', { name: ai.label })}</button>
@@ -226,7 +252,7 @@
                 {sectionName(e)}
               </div>
             {/if}
-            <button class="entry" class:sel={current === e} onmousemove={() => (sel = i)} onclick={() => pick(e, i)}>
+            <button class="entry" class:sel={current === e} onmousemove={() => { sel = i; onHold?.(); }} onclick={() => pick(e, i)}>
               {#if e.kind === 'tile'}
                 <Icon icon={e.tile.icon} name={e.tile.name} favicon={faviconUrl(e.tile)} size={26} />
                 <span class="txt"><b>{e.tile.name}</b>{#if e.tile.description || e.tile.boardName}<small>{[e.tile.boardName, e.tile.description].filter(Boolean).join(' · ')}</small>{/if}</span>
@@ -235,7 +261,7 @@
                 <span class="txt"><b>{e.grp.name}</b><small>{t('Zur Gruppe springen')} · {t('{n} Kacheln', { n: e.grp.count })}</small></span>
               {:else}
                 {#if e.item.image}<img class="thumb" src={link(e, e.item.image)} alt="" loading="lazy" onerror={(ev) => (ev.currentTarget.style.visibility = 'hidden')} />{/if}
-                <span class="txt"><b>{e.item.title}</b>{#if e.item.subtitle}<small>{e.item.subtitle}</small>{/if}</span>
+                <span class="txt"><b><SymText text={e.item.title} /></b>{#if e.item.subtitle}<small><SymText text={e.item.subtitle} /></small>{/if}</span>
                 {#if e.item.badge}<span class="badge">{e.item.badge}</span>{/if}
               {/if}
             </button>
@@ -335,7 +361,7 @@
     display: grid; justify-items: center; align-items: start; padding: 7vh 16px 16px; animation: fade .12s;
   }
   /* Anchored: no dark layer; clicks go through to the page (and close the window). */
-  .backdrop.anchored { background: none; pointer-events: none; animation: none; }
+  .backdrop.anchored { justify-items: start; padding-right: 0; background: none; pointer-events: none; animation: none; }
   .backdrop.anchored .win { pointer-events: auto; box-shadow: 0 18px 50px rgba(0, 0, 0, .45); max-height: min(640px, calc(100dvh - 120px)); }
   .win {
     width: min(980px, 100%); max-height: min(680px, 86vh); max-height: min(680px, 86dvh);
@@ -360,14 +386,14 @@
   .list { overflow-y: auto; padding: 6px 8px 10px; border-right: 1px solid var(--border); display: grid; align-content: start; gap: 1px; overscroll-behavior: contain; }
   .sec { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); padding: 10px 8px 4px; }
   .entry.short { background: color-mix(in srgb, var(--accent) 10%, transparent); margin-bottom: 4px; }
-  .entry { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; background: none; padding: 7px 8px; border-radius: var(--r-sm); min-width: 0; }
+  .entry { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; text-align: left; border: 0; background: none; padding: 7px 8px; border-radius: var(--r-sm); min-width: 0; }
   .entry.sel { background: color-mix(in srgb, var(--accent) 14%, transparent); }
   .txt { display: grid; min-width: 0; flex: 1; }
   .txt b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .txt small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .thumb { width: 30px; height: 44px; object-fit: cover; border-radius: 4px; flex: none; }
   .badge { font-size: 10.5px; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--muted); white-space: nowrap; flex: none; }
-  .web { color: var(--muted); margin-top: 6px; border-top: 1px solid var(--border); border-radius: 0; padding-top: 10px; }
+  .web { color: var(--muted); margin-top: 6px; }
   .empty, .none { font-size: 13px; color: var(--muted); padding: 8px; margin: 0; }
   .none.err { color: var(--bad-text); }
   .preview { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }

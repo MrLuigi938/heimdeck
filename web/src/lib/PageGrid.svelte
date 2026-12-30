@@ -1,6 +1,6 @@
 <script module>
   import { COLS, overlaps, freeSpot } from './FreeGrid.svelte';
-  import { pack, place, gapFor, closeGaps } from './pageLayout.js';
+  import { pack, place, gapFor, closeGaps, evenBar } from './pageLayout.js';
 
   // The whole page as a grid of blocks: title, search, buttons and groups.
   // 12 columns that grow with the window, rows of one fixed height. Only a
@@ -73,7 +73,7 @@
 
   // The width of one column, for blocks whose smallest height depends on it (a text).
   let colPx = $state(100);
-  let items = $derived(placeBlocks(blocks, positions, colPx));
+  let items = $derived(arranging ? placeBlocks(blocks, positions, colPx) : evenBar(placeBlocks(blocks, positions, colPx)));
   let preview = $state(null);
   let shown = $derived(preview || items);
   let byId = $derived(Object.fromEntries(shown.map((i) => [i.id, i])));
@@ -335,6 +335,8 @@
      block gives more room, not larger buttons. */
   .pcell { --ctl: 40px; --ctl-font: 15px; position: relative; min-width: 0; display: flex; flex-direction: column; justify-content: center; container-type: inline-size; }
   .pcell.one { --ctl: 32px; --ctl-font: 14px; }
+  /* An open menu or bubble lies above the blocks that follow (each block is a layer of its own). */
+  .pcell:has(:global(.board-menu)), .pcell:has(:global(.logout-ask)), .pcell:has(:global(.update-bubble)), .pcell:has(:global(.search .panel)) { z-index: 46; }
   .pcell.pb-group { justify-content: flex-start; }
   .pcell > :global(*) { min-width: 0; }
   /* Fixed blocks keep the height they were given and scroll inside. */

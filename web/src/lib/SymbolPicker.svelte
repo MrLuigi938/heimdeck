@@ -1,4 +1,5 @@
 <script>
+  import { keepIn } from './keepIn.js';
   import { tick } from 'svelte';
   import { t } from './i18n.svelte.js';
   import { BOARD_SYMBOLS, symbolOf } from './symbols.js';
@@ -57,7 +58,7 @@
 <div class="picker" bind:this={root}>
   <button type="button" class="now" onclick={toggle} aria-expanded={open} aria-label={label || t('Symbol wählen')} title={label || t('Symbol wählen')}><BoardIcon icon={value} /><Sym n="unten" size={12} /></button>
   {#if open}
-    <div class="panel card" role="dialog" tabindex="-1" aria-label={t('Symbol wählen')} onkeydown={keys}>
+    <div class="panel card" use:keepIn role="dialog" tabindex="-1" aria-label={t('Symbol wählen')} onkeydown={keys}>
       <input type="search" bind:value={query} placeholder={t('Symbol suchen')} aria-label={t('Symbol suchen')} />
       <div class="grid">
         {#each shown as [n, l] (n)}

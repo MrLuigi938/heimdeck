@@ -123,6 +123,7 @@ select option, select optgroup {
   color: var(--menu-text, var(--text));
 }
 ::placeholder { color: var(--muted); opacity: 1; }
+input:placeholder-shown { text-overflow: ellipsis; }
 
 input, select, textarea {
   width: 100%;

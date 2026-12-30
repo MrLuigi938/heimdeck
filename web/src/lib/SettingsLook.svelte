@@ -224,7 +224,7 @@
   .mini { width: 100%; height: 100%; border-radius: 4px; display: flex; align-items: center; gap: 6px; padding: 0 6px; }
   .mini span { flex: 1; height: 4px; border-radius: 2px; opacity: .8; }
   .mini i { width: 10px; height: 10px; border-radius: 50%; }
-  .name, .when { padding-inline: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+  .name, .when { padding-inline: 2px; white-space: normal; overflow-wrap: break-word; hyphens: auto; line-height: 1.3; font-size: 13px; }
   .when { font-size: 12px; color: var(--muted); }
   .auto { font-size: 12px; color: var(--muted); padding-left: 2px; }
   .pad { padding: 14px 16px; }

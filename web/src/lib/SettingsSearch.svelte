@@ -30,6 +30,7 @@
     <!-- Stored as "searchJump" (jump up = true); the switch shows the default, opening in place, as on. -->
     <SetSwitch label={t('Suchfenster dort öffnen, wo du gerade bist')} help={t('Gilt für das Tastenkürzel. Aus: Es springt nach oben zum Suchfeld.')} checked={s.searchJump !== 'true'} onChange={(e) => saveSetting({ searchJump: String(!e.target.checked) })} />
   {/if}
+  <SetSwitch label={t('Cursor beim Laden in die Suche setzen')} help={t('Dann kannst du sofort lostippen, auch in einem neuen Tab mit dem Heimdeck-Plugin. Nur am Computer.')} checked={s.searchFocus === 'true'} onChange={setFlag('searchFocus')} />
   <SetSwitch label={t('Letzte Suchen merken')} help={t('Nur in diesem Browser. Ausschalten löscht auch, was schon gemerkt ist.')} checked={s.searchHistory !== 'false'} onChange={setFlag('searchHistory')} />
 </SetGroup>
 
