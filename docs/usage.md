@@ -146,6 +146,8 @@ Each tile can have a second, public address. If you open the dashboard via a loc
 
 Press `/` anywhere (or click the search box). One search covers all your dashboards (without hidden groups): your tiles and every connected service that supports search – media libraries, requests, documents, photos and people, games, audiobooks, comics, files, smart-home devices, network clients, DNS queries and more, with covers and thumbnails. Paste a video URL to send it straight to Tubesy.
 
+Hits appear one service at a time, as soon as each answers; the top line says which ones are still awaited. To have the cursor in the search when the page loads, turn on *Settings → Search → Put the cursor in the search on loading*.
+
 *Settings → Search → How results are shown* offers three views:
 
 - **Search window** (default): opens right below the search field when you click it, or in the middle when you press the shortcut further down the page (turn off *Open the search window where you are when using the shortcut* to jump up instead). Filters at the top show only what is there (Tiles, Media, Documents, Smart Home …, with the number of hits); ↑ ↓ or the mouse select a hit and Enter opens it – without a selection Enter searches the web, so a quick web search never opens a document by accident. Tab switches the filter, Esc closes, scrolling the page away closes it too. On the right a preview shows the selected hit with its buttons (e.g. Request, Toggle) and a link into the service. While the field is empty, your recent searches are offered; ✕ removes one, *Remember recent searches* turns the history off. On phones the window fills the screen and a tap opens the preview from below.
